@@ -14,6 +14,7 @@
 - [x] For v0.2.1, require full `build-and-e2e` on every personal-branch-to-`main` PR. Do not rerun full E2E when creating `release/v0.2.1` or promoting it to `release/production` if each step preserves the exact tested tree.
 - [x] Customer configured and saved Vercel Production Branch as `release/production`; the redeploy prompt remains pending.
 - [ ] After the customer has reviewed the Non-prod candidate and given fresh explicit authorization, deploy the approved candidate to Vercel Production and complete the authorized production smoke checks.
+- [ ] Do not call the Vercel cutover complete or retire GitHub Pages until the Vercel deployment serves the app at `/`, loads root-relative assets, and returns the SPA shell for all direct routes. Read-only inspection on 2026-12-06 found the current Vercel HTML still references `/shopee-lin/assets/...` (that path returns 404), while the root asset path returns 200; GitHub Pages remains active.
 
 ### Sen Vườn full-app redesign execution plan — 2026-12-06
 
