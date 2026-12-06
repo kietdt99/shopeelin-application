@@ -651,3 +651,13 @@
   .preview-overview-hero .preview-bag-art { right: 7px; bottom: 4px; width: 98px; }
   .preview-bag-art > span { top: 60%; left: 48%; font-size: 25px; }
 }
+
+/* Echo the pond at the debt card edge while keeping text on a clear white field. */
+.preview-overview-hero .preview-debt-card::before { position: absolute; z-index: 0; right: 0; bottom: 0; width: 61%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #fff 0%, rgba(255,255,255,.92) 18%, rgba(255,255,255,.54) 55%, rgba(255,255,255,.18) 100%), url('./assets/design-preview/hero-lotus.jpg') right 58% / cover no-repeat; content: ''; pointer-events: none; }
+.preview-overview-hero .preview-debt-copy { z-index: 2; }
+.preview-overview-hero .preview-bag-art { z-index: 1; }
+@media (max-width: 760px) {
+  .preview-content .preview-plan-grid > .preview-plan-card:nth-child(n + 3) { display: none; }
+  .preview-drawer { width: min(310px, 80vw); }
+  .preview-overview-hero .preview-debt-card::before { width: 58%; opacity: .36; background-position: right center; }
+}
