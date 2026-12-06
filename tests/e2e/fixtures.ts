@@ -624,6 +624,54 @@ export async function mockSupabase(page: Page, role: TestRole, seed: MockSeed = 
       return
     }
 
+    if (url.pathname === '/rest/v1/rpc/get_report_email_snapshot_for_admin' && method === 'POST') {
+      if (role !== 'admin') {
+        await route.fulfill({ status: 403, json: { code: '42501', message: 'Only an authenticated admin can read the report snapshot' } })
+        return
+      }
+      if (state.failedRpcs.has('get_report_email_snapshot_for_admin')) {
+        await route.fulfill({ status: 400, json: { code: 'P0001', message: 'Mock report snapshot failure' } })
+        return
+      }
+
+      const retainedOrders = state.orders.filter((order) => !order.deleted_at)
+      const allocationByOrder = new Map<string, number>()
+      for (const allocation of state.allocations) {
+        if (retainedOrders.some((order) => order.id === allocation.order_id)) {
+          allocationByOrder.set(allocation.order_id, (allocationByOrder.get(allocation.order_id) ?? 0) + allocation.amount)
+        }
+      }
+      const cycleAmounts = new Map<string, number>()
+      for (const order of retainedOrders) {
+        if (order.status !== 'unpaid' || !order.billing_cycle_id) continue
+        const outstanding = Math.max(0, order.amount - (allocationByOrder.get(order.id) ?? 0))
+        if (outstanding > 0) cycleAmounts.set(order.billing_cycle_id, (cycleAmounts.get(order.billing_cycle_id) ?? 0) + outstanding)
+      }
+      const cycles = [...cycleAmounts.entries()]
+        .map(([id, amount]) => {
+          const cycle = state.cycles.find((item) => item.id === id)
+          return cycle ? { id, label: cycle.label, starts_on: cycle.starts_on, ends_on: cycle.ends_on, amount } : null
+        })
+        .filter((cycle): cycle is NonNullable<typeof cycle> => cycle !== null)
+        .sort((left, right) => right.starts_on.localeCompare(left.starts_on))
+      const outstanding = Math.max(
+        0,
+        retainedOrders.filter((order) => order.status !== 'cancelled').reduce((sum, order) => sum + order.amount, 0)
+        - [...allocationByOrder.values()].reduce((sum, amount) => sum + amount, 0)
+        + state.ledgerEntries.reduce((sum, entry) => sum + entry.amount, 0),
+      )
+      const plans = state.installmentSummary
+        .filter((plan) => plan.total_amount > plan.total_paid)
+        .map(({ id, name, total_amount, total_paid }) => ({ id, name, total_amount, total_paid }))
+        .sort((left, right) => left.name.localeCompare(right.name) || left.id.localeCompare(right.id))
+
+      await route.fulfill({
+        status: 200,
+        json: { timestamp: new Date().toISOString(), content: { outstanding, cycles, plans } },
+      })
+      return
+    }
+
     if (url.pathname === '/functions/v1/admin-reset-password-link' && request.method() === 'POST') {
       await route.fulfill({
         status: 200,
