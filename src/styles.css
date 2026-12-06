@@ -895,7 +895,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
   .mobile-brand .shopeelin-brand { gap: 5px; font-size: clamp(.92rem,4.4vw,1.08rem); }
   .mobile-brand .shopeelin-brand__mark { width: 32px; height: 32px; }
   .mobile-brand .shopeelin-brand__wordmark::after { width: 28px; }
-  .mobile-header-account { display: grid; min-width: 0; grid-template-columns: 36px minmax(0,1fr); align-items: center; gap: 7px; }
+  .mobile-header-account { display: grid; min-width: 0; grid-template-columns: 36px minmax(0,1fr); align-items: center; gap: 7px; padding: 0; border: 0; color: inherit; background: transparent; font: inherit; text-align: left; }
   .mobile-header-avatar { width: 36px; height: 36px; border: 2px solid #fff; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 1px #cbe7d7; }
   .mobile-header-account > span { display: grid; min-width: 0; gap: 2px; }
   .mobile-header-account strong { max-width: 27vw; overflow: hidden; color: #1d382f; font-size: .78rem; line-height: 1.15; text-overflow: ellipsis; white-space: nowrap; }

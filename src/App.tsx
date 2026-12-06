@@ -490,7 +490,7 @@ export default function App() {
 
   return (
     <main className={`app-shell${isAdmin ? '' : ' app-shell-viewer'}`} aria-busy={loading}>
-      <MobileAppHeader profile={profile} triggerRef={mobileMenuTriggerRef} expanded={mobileMenuOpen} onMenu={() => setMobileMenuOpen((open) => !open)} onHome={() => navigateToTab('overview')} />
+      <MobileAppHeader profile={profile} triggerRef={mobileMenuTriggerRef} expanded={mobileMenuOpen} onMenu={() => setMobileMenuOpen((open) => !open)} onHome={() => navigateToTab('overview')} onEditProfile={() => setShowDisplayName(true)} />
       <aside className={`sidebar${isAdmin ? '' : ' viewer-sidebar'}`} {...(mobileMenuOpen ? { inert: '' } as unknown as React.HTMLAttributes<HTMLElement> : {})} aria-hidden={mobileMenuOpen || undefined}>
         <button className="brand-link" type="button" aria-label="ShopeeLin" onClick={() => navigateToTab('overview')}>
           <BrandLogo size={isAdmin ? 'regular' : 'compact'} />
@@ -907,10 +907,10 @@ function TabButton({ active, onClick, icon, label }: { active: boolean; onClick:
   return <button type="button" className={`tab ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} onClick={onClick}>{icon}<span>{label}</span></button>
 }
 
-function MobileAppHeader({ profile, triggerRef, expanded, onMenu, onHome }: { profile: Profile; triggerRef: React.RefObject<HTMLButtonElement>; expanded: boolean; onMenu: () => void; onHome: () => void }) {
+function MobileAppHeader({ profile, triggerRef, expanded, onMenu, onHome, onEditProfile }: { profile: Profile; triggerRef: React.RefObject<HTMLButtonElement>; expanded: boolean; onMenu: () => void; onHome: () => void; onEditProfile: () => void }) {
   return <header className="mobile-app-header" {...(expanded ? { inert: '' } as unknown as React.HTMLAttributes<HTMLElement> : {})} aria-hidden={expanded || undefined}>
     <button className="mobile-brand" type="button" aria-label="ShopeeLin - Tổng Quan" onClick={onHome}><BrandLogo size="compact" /></button>
-    <div className="mobile-header-account"><SignedProfileAvatar profile={profile} className="mobile-header-avatar" /><span><strong>{profile.full_name}</strong><small>{profile.role === 'admin' ? 'Admin' : 'Viewer'}</small></span></div>
+    <button className="mobile-header-account" type="button" aria-label="Mở Hồ Sơ" onClick={onEditProfile}><SignedProfileAvatar profile={profile} className="mobile-header-avatar" /><span><strong>{profile.full_name}</strong><small>{profile.role === 'admin' ? 'Admin' : 'Viewer'}</small></span></button>
     <button ref={triggerRef} className="mobile-menu-trigger" type="button" aria-label={expanded ? 'Menu điều hướng đang mở' : 'Mở menu điều hướng'} aria-haspopup="dialog" aria-expanded={expanded} onClick={onMenu}><Menu size={24} /></button>
   </header>
 }
@@ -2240,7 +2240,7 @@ function InstallmentQrSettings({ plan, qrState, transferNote, onRefreshImage, on
       {previewUrl && <p className="hint">Ảnh xem trước chưa được áp dụng; QR hiện tại chỉ đổi sau khi lưu thành công.</p>}
       <div className="installment-transfer-details" aria-label="Số tiền được cài sẵn trong QR, chỉ xem"><div><span>Số tiền theo QR</span><strong>{formatVnd(installmentTransferAmount)}</strong></div></div>
     </div>
-    <label className="payment-image-label">Chọn ảnh QR (JPEG, PNG hoặc WebP, tối đa 2 MB)<input type="file" accept="image/jpeg,image/png,image/webp" disabled={saving} onChange={(event) => void selectImage(event.target.files?.[0])} /></label>
+    <label className="payment-image-label"><span>Chọn ảnh QR cho {plan.name} (JPEG, PNG hoặc WebP, tối đa 2 MB)</span><input type="file" aria-label={`Ảnh QR cho ${plan.name}`} accept="image/jpeg,image/png,image/webp" disabled={saving} onChange={(event) => void selectImage(event.target.files?.[0])} /></label>
     <button className="primary-button installment-qr-save" type="submit" disabled={saving || !imageFile || selectedQrNote?.status !== 'found'}>{saving ? 'Đang lưu QR…' : 'Lưu QR Cho Khoản Này'}</button>
     {error && <NoticeDialog title="Không thể thiết lập QR" message={error} onClose={() => setError('')} />}
   </form>
