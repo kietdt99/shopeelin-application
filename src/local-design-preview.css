@@ -634,3 +634,20 @@
   .preview-overview-hero { background-position: 66% center; }
   .preview-logout { min-height: 50px; font-size: 14px; }
 }
+
+/* Keep the photo backdrop at the title edge and leave debt figures on white. */
+.preview-overview-hero { background: linear-gradient(105deg, #f5fbf7, #edf7f1); }
+.preview-overview-hero .preview-welcome { position: relative; z-index: 1; background: linear-gradient(90deg, rgba(249,253,250,.98) 0%, rgba(249,253,250,.87) 42%, rgba(238,249,242,.2) 100%), url('./assets/design-preview/hero-lotus.jpg') right 38% / cover no-repeat; }
+.preview-overview-hero .preview-welcome > div { max-width: 70%; }
+.preview-overview-hero .preview-lotus-art { display: none; }
+.preview-overview-hero .preview-debt-card { background: rgba(255,255,255,.97); border-color: #e1eee7; box-shadow: 0 8px 22px rgba(31,99,65,.055); }
+.preview-overview-hero .preview-debt-copy { max-width: 63%; }
+.preview-overview-hero .preview-bag-art { right: clamp(20px, 4vw, 52px); bottom: 3px; width: clamp(190px, 18vw, 220px); height: auto; aspect-ratio: 1; }
+@media (max-width: 760px) {
+  .preview-overview-hero .preview-welcome { background-position: right 40%; }
+  .preview-overview-hero .preview-welcome > div { max-width: 72%; }
+  .preview-overview-hero .preview-debt-card { background: #fff; }
+  .preview-overview-hero .preview-debt-copy { max-width: 68%; }
+  .preview-overview-hero .preview-bag-art { right: 7px; bottom: 4px; width: 98px; }
+  .preview-bag-art > span { top: 60%; left: 48%; font-size: 25px; }
+}

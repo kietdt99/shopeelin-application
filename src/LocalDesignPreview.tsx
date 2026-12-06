@@ -12,6 +12,8 @@ import './local-design-preview.css'
 
 type PreviewRole = 'admin' | 'viewer'
 type PreviewPage = 'overview' | 'orders' | 'installments' | 'reports' | 'accounts' | 'payments'
+const previewParams = new URLSearchParams(window.location.search)
+const previewControlsEnabled = previewParams.get('previewControls') === '1'
 
 const people = {
   admin: { name: 'Bé Kịt Thần Kỳ', role: 'Admin', face: 'male' },
@@ -58,12 +60,12 @@ const money = (value: number) => `${new Intl.NumberFormat('vi-VN').format(value)
 
 /** Isolated local-only preview of the approved Sen Vườn redesign. It has no data client or backend dependency. */
 export function LocalDesignPreview() {
-  const [role, setRole] = useState<PreviewRole>('admin')
-  const [viewerPerson, setViewerPerson] = useState<'viewer' | 'tester'>('viewer')
+  const [role, setRole] = useState<PreviewRole>(() => previewParams.get('role') === 'viewer' ? 'viewer' : 'admin')
+  const [viewerPerson, setViewerPerson] = useState<'viewer' | 'tester'>(() => previewParams.get('profile') === 'tester' ? 'tester' : 'viewer')
   const [page, setPage] = useState<PreviewPage>('overview')
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [demoNotice, setDemoNotice] = useState(true)
-  const [previewControlsOpen, setPreviewControlsOpen] = useState(false)
+  const [previewControlsOpen, setPreviewControlsOpen] = useState(previewControlsEnabled)
   const [emailModalOpen, setEmailModalOpen] = useState(false)
   const [emailPreviewMessage, setEmailPreviewMessage] = useState('')
   const toolbarRef = useRef<HTMLDivElement>(null)
@@ -140,7 +142,7 @@ export function LocalDesignPreview() {
   }
 
   return <div className="local-preview" data-preview-role={role}>
-    <div ref={toolbarRef} className="local-preview__toolbar">
+    {previewControlsEnabled && <div ref={toolbarRef} className="local-preview__toolbar">
       <button type="button" className="local-preview__controls-toggle" aria-expanded={previewControlsOpen} onClick={() => setPreviewControlsOpen(value => !value)}>{previewControlsOpen ? 'Đóng tùy chọn' : 'Tùy chọn xem trước'}<span aria-hidden="true">{previewControlsOpen ? '−' : '+'}</span></button>
       {previewControlsOpen && <><span className="local-preview__badge"><span /> LOCAL DESIGN PREVIEW · DỮ LIỆU MINH HỌA</span>
         <div className="local-preview__switch" role="group" aria-label="Xem giao diện theo vai trò">
@@ -149,7 +151,7 @@ export function LocalDesignPreview() {
         </div>
         {role === 'viewer' && <label className="local-preview__test-viewer">Profile <select value={viewerPerson} onChange={event => setViewerPerson(event.target.value as 'viewer' | 'tester')}><option value="viewer">Bé Lin · nữ</option><option value="tester">Tester Quèn · nam</option></select></label>}
       </>}
-    </div>
+    </div>}
 
     <div ref={appShellRef} className="preview-app-shell">
       <aside className="preview-sidebar" aria-label="Điều hướng ShopeeLin">
@@ -321,8 +323,7 @@ function LotusArt({ className = 'preview-lotus-art' }: { className?: string }) {
 }
 
 function BagArt() {
-  const id = useId().replace(/:/g, '')
-  return <svg className="preview-bag-art" viewBox="0 0 190 180" aria-hidden="true"><defs><linearGradient id={`${id}-bag-front`} x1="0" x2="1" y1="0" y2="1"><stop stopColor="#ffb9cf"/><stop offset=".55" stopColor="#ed7fa4"/><stop offset="1" stopColor="#da5b88"/></linearGradient><linearGradient id={`${id}-bag-handle`} x1="0" x2="1"><stop stopColor="#fce1eb"/><stop offset="1" stopColor="#d94e80"/></linearGradient></defs><ellipse cx="98" cy="158" rx="59" ry="10" fill="#b74d77" opacity=".14"/><path d="M61 67c1-33 12-51 35-51s34 18 35 51" fill="none" stroke={`url(#${id}-bag-handle)`} strokeWidth="10" strokeLinecap="round"/><path d="M38 52h118l-8 104H47Z" fill="#f1a1ba"/><path d="m47 61 99-1-7 91-91 1Z" fill={`url(#${id}-bag-front)`}/><path d="M49 64 58 63l-7 86h-5Z" fill="#fff" opacity=".32"/><path d="M141 62h7l-7 89-7 1Z" fill="#bb4876" opacity=".2"/><text x="95" y="126" textAnchor="middle" fill="#fff" fontSize="68" fontFamily="Georgia,serif" fontWeight="700">S</text><path d="m24 39 12-10m-7 34-17-3m144-20 14-10m-9 39 16-2" stroke="#ec75a0" strokeWidth="4" strokeLinecap="round"/><path d="M28 91c7-7 9-16 8-25" fill="none" stroke="#fff" strokeWidth="3" opacity=".65" strokeLinecap="round"/></svg>
+  return <span className="preview-bag-art" aria-hidden="true"><img src={shoppingBagPhoto} alt="" /><span>S</span></span>
 }
 
 const previewProductPhotos: Record<string, string> = {
