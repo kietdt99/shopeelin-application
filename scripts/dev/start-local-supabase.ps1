@@ -14,8 +14,12 @@ $orderCompletionRulesMigrationSource = Join-Path $projectRoot 'supabase\migratio
 $profileAvatarMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261122120000_profile_avatars.sql'
 $perPlanQrMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261202110000_per_installment_plan_payment_qr.sql'
 $reportEmailMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261206110000_report_email_send_log.sql'
+$reportSnapshotMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261206130000_report_email_snapshot_and_retention.sql'
+$reportSnapshotAdminMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261206140000_report_email_admin_snapshot_and_stable_plan_order.sql'
 $reportEmailFunctionSource = Join-Path $projectRoot 'supabase\functions\send-report\index.ts'
 $reportEmailRendererSource = Join-Path $projectRoot 'supabase\functions\send-report\report-email-content.ts'
+$reportSnapshotSource = Join-Path $projectRoot 'supabase\functions\send-report\report-snapshot.ts'
+$reportOriginSource = Join-Path $projectRoot 'supabase\functions\send-report\report-origin.ts'
 $legacyImportSqlPath = Join-Path $projectRoot 'supabase\local\import_legacy.sql'
 $legacyImportApplySqlPath = Join-Path $projectRoot 'supabase\local\import_legacy_apply.sql'
 $legacyImportMarker = Join-Path $localWorkspace '.legacy-import-v1.applied'
@@ -102,10 +106,14 @@ Copy-Item -LiteralPath $installmentGuardsMigrationSource -Destination (Join-Path
 Copy-Item -LiteralPath $orderCompletionRulesMigrationSource -Destination (Join-Path $migrationDir '20261122140000_enforce_order_completion_rules.sql') -Force
 Copy-Item -LiteralPath $perPlanQrMigrationSource -Destination (Join-Path $migrationDir '20261202110000_per_installment_plan_payment_qr.sql') -Force
 Copy-Item -LiteralPath $reportEmailMigrationSource -Destination (Join-Path $migrationDir '20261206110000_report_email_send_log.sql') -Force
+Copy-Item -LiteralPath $reportSnapshotMigrationSource -Destination (Join-Path $migrationDir '20261206130000_report_email_snapshot_and_retention.sql') -Force
+Copy-Item -LiteralPath $reportSnapshotAdminMigrationSource -Destination (Join-Path $migrationDir '20261206140000_report_email_admin_snapshot_and_stable_plan_order.sql') -Force
 $localFunctionDir = Join-Path $localSupabase 'functions\send-report'
 New-Item -ItemType Directory -Force -Path $localFunctionDir | Out-Null
 Copy-Item -LiteralPath $reportEmailFunctionSource -Destination (Join-Path $localFunctionDir 'index.ts') -Force
 Copy-Item -LiteralPath $reportEmailRendererSource -Destination (Join-Path $localFunctionDir 'report-email-content.ts') -Force
+Copy-Item -LiteralPath $reportSnapshotSource -Destination (Join-Path $localFunctionDir 'report-snapshot.ts') -Force
+Copy-Item -LiteralPath $reportOriginSource -Destination (Join-Path $localFunctionDir 'report-origin.ts') -Force
 
 $dockerCli = Get-Command docker -ErrorAction SilentlyContinue
 if (-not $dockerCli) {

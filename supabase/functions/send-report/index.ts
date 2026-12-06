@@ -1,25 +1,17 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import { renderReportEmail } from './report-email-content.ts'
+import { renderReportEmail, reportEmailSubject } from './report-email-content.ts'
+import { isReportSnapshot, stableJson, type ReportSnapshot } from './report-snapshot.ts'
+import { isAllowedReportOrigin } from './report-origin.ts'
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!
 const publishableKey = Deno.env.get('SUPABASE_ANON_KEY')!
 const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
-const allowedOrigins = new Set([
-  'http://127.0.0.1:5173',
-  'http://localhost:5173',
-  'https://kietdt99.github.io',
-])
 const viewerEmailHash = '254bb54268f25f0d0c645b64f13a4ce69ddfefad8a8320b98fc7e40113a7fe1d'
 
 type RecipientRole = 'admin' | 'viewer'
-type Cycle = { id: string; label: string; starts_on: string; ends_on: string }
-type Order = { id: string; amount: number; status: string; billing_cycle_id: string; deleted_at: string | null }
-type Allocation = { order_id: string; amount: number }
-type Plan = { id: string; name: string; total_amount: number; total_paid: number }
-
 if (import.meta.main) Deno.serve(async (request) => {
   const origin = request.headers.get('Origin') ?? ''
-  if (!allowedOrigins.has(origin)) return Response.json({ error: 'Origin not allowed' }, { status: 403 })
+  if (!isAllowedReportOrigin(origin)) return Response.json({ error: 'Origin not allowed' }, { status: 403 })
   const corsHeaders = {
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -74,10 +66,10 @@ if (import.meta.main) Deno.serve(async (request) => {
 
     const recipients = await resolveRecipients(adminClient, requesterProfile.email, requestedRoles)
     if ('error' in recipients) return json({ status: 'recipient_unavailable', error: recipients.error }, 409, corsHeaders)
-    const report = await loadReport(adminClient, previewSnapshot.timestamp)
+    const report = await loadReport(adminClient, previewSnapshot.timestamp, origin)
     const previewAge = Date.now() - Date.parse(previewSnapshot.timestamp)
     if (!Number.isFinite(previewAge) || previewAge < 0 || previewAge > 5 * 60_000
-      || JSON.stringify(previewSnapshot.content) !== JSON.stringify(report.content)) {
+      || stableJson(previewSnapshot.content) !== stableJson(report.content)) {
       return json({ status: 'stale_preview', error: 'Refresh the report preview before sending' }, 409, corsHeaders)
     }
 
@@ -111,7 +103,7 @@ if (import.meta.main) Deno.serve(async (request) => {
     let providerRejected = false
     for (const recipient of recipients) {
       try {
-        const sent = await sendGmailMessage(accessToken, sender, recipient.email, report.html)
+        const sent = await sendGmailMessage(accessToken, sender, recipient.email, report.html, report.subject)
         if (!sent.ok) {
           if (sent.ambiguous) {
             deliveryUnknown = true
@@ -231,93 +223,33 @@ async function getGmailSender(accessToken: string) {
   return { email: value.email as string }
 }
 
-type ReportSnapshot = {
-  timestamp: string
-  content: {
-    outstanding: number
-    cycles: Array<{ id: string; label: string; starts_on: string; ends_on: string; amount: number }>
-    plans: Array<{ id: string; name: string; total_amount: number; total_paid: number }>
-  }
-}
-
-function isReportSnapshot(value: unknown): value is ReportSnapshot {
-  if (!value || typeof value !== 'object') return false
-  const candidate = value as ReportSnapshot
-  return typeof candidate.timestamp === 'string'
-    && Boolean(candidate.content)
-    && Number.isFinite(Date.parse(candidate.timestamp))
-    && Number.isSafeInteger(candidate.content?.outstanding)
-    && Array.isArray(candidate.content?.cycles)
-    && candidate.content.cycles.every((cycle) => cycle
-      && typeof cycle.id === 'string' && typeof cycle.label === 'string'
-      && typeof cycle.starts_on === 'string' && typeof cycle.ends_on === 'string'
-      && Number.isSafeInteger(cycle.amount))
-    && Array.isArray(candidate.content?.plans)
-    && candidate.content.plans.every((plan) => plan
-      && typeof plan.id === 'string' && typeof plan.name === 'string'
-      && Number.isSafeInteger(plan.total_amount) && Number.isSafeInteger(plan.total_paid))
-}
-
-async function loadReport(db: ReturnType<typeof createClient<any>>, snapshotTimestamp: string) {
-  const results = await Promise.all([
-    db.from('orders').select('id,amount,status,billing_cycle_id,deleted_at'),
-    db.from('payment_allocations').select('order_id,amount'),
-    db.from('ledger_entries').select('amount'),
-    db.from('billing_cycles').select('id,label,starts_on,ends_on').order('starts_on', { ascending: false }),
-    db.from('installment_summary').select('id,name,total_amount,total_paid'),
-  ])
-  const failed = results.find((result) => result.error)
-  if (failed?.error) throw new Error('report_data_unavailable')
-  const [orderResult, allocationResult, ledgerResult, cycleResult, planResult] = results
-  const orders = (orderResult.data ?? []) as Order[]
-  const allocations = (allocationResult.data ?? []) as Allocation[]
-  const ledgers = (ledgerResult.data ?? []) as Array<{ amount: number }>
-  const cycles = (cycleResult.data ?? []) as Cycle[]
-  const plans = (planResult.data ?? []) as Plan[]
-  const allocatedByOrder = new Map<string, number>()
-  for (const allocation of allocations) {
-    allocatedByOrder.set(allocation.order_id, (allocatedByOrder.get(allocation.order_id) ?? 0) + allocation.amount)
-  }
-
-  const notDeleted = orders.filter((order) => !order.deleted_at)
-  const activeOrders = notDeleted.filter((order) => order.status !== 'cancelled')
-  const retainedOrderIds = new Set(notDeleted.map((order) => order.id))
-  const allocatedToRetainedOrders = allocations
-    .filter((allocation) => retainedOrderIds.has(allocation.order_id))
-    .reduce((total, allocation) => total + allocation.amount, 0)
-  const outstanding = Math.max(0,
-    activeOrders.reduce((total, order) => total + order.amount, 0)
-    - allocatedToRetainedOrders
-    + ledgers.reduce((total, entry) => total + entry.amount, 0),
-  )
-  const cyclesWithDebt = cycles.map((cycle) => ({
-    ...cycle,
-    amount: orders.filter((order) => !order.deleted_at && order.status === 'unpaid' && order.billing_cycle_id === cycle.id)
-      .reduce((total, order) => total + Math.max(0, order.amount - (allocatedByOrder.get(order.id) ?? 0)), 0),
-  })).filter((cycle) => cycle.amount > 0)
-  const activePlans = plans.filter((plan) => plan.total_amount > plan.total_paid)
-    .sort((left, right) => left.name.localeCompare(right.name, 'vi')).map((plan) => ({
-    ...plan,
-    remaining: Math.max(0, plan.total_amount - plan.total_paid),
-    progress: Math.min(100, Math.round((plan.total_paid / plan.total_amount) * 100)),
-  }))
-  const timestamp = new Date(snapshotTimestamp)
+async function loadReport(db: ReturnType<typeof createClient<any>>, previewTimestamp: string, origin: string) {
+  const { data, error } = await db.rpc('get_report_email_snapshot')
+  if (error || !isReportSnapshot(data)) throw new Error('report_data_unavailable')
+  const content = data.content
+  const cyclesWithDebt = content.cycles
+  const activePlans = content.plans.filter((plan) => plan.total_amount > plan.total_paid)
+    .map((plan) => ({
+      ...plan,
+      remaining: Math.max(0, plan.total_amount - plan.total_paid),
+      progress: Math.min(100, Math.round((plan.total_paid / plan.total_amount) * 100)),
+    }))
   const timestampLabel = new Intl.DateTimeFormat('vi-VN', {
     dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh',
-  }).format(timestamp)
-  const content = {
-    outstanding,
-    cycles: cyclesWithDebt.map(({ id, label, starts_on, ends_on, amount }) => ({ id, label, starts_on, ends_on, amount })),
-    plans: activePlans.map(({ id, name, total_amount, total_paid }) => ({ id, name, total_amount, total_paid })),
-  }
-  if (![outstanding, ...cyclesWithDebt.map((cycle) => cycle.amount), ...activePlans.flatMap((plan) => [plan.total_amount, plan.total_paid])]
-    .every(Number.isSafeInteger)) throw new Error('report_amount_out_of_range')
-  const html = renderReportEmail({ outstanding, cycles: cyclesWithDebt, plans: activePlans, timestampLabel })
-  return { html, content }
+  }).format(new Date(previewTimestamp))
+  const appUrl = new URL(origin)
+  appUrl.searchParams.set('tab', 'installments')
+  const html = renderReportEmail({ outstanding: content.outstanding, cycles: cyclesWithDebt, plans: activePlans, timestampLabel, appUrl: appUrl.toString() })
+  return { html, content, subject: reportEmailSubject(previewTimestamp) }
 }
 
-async function sendGmailMessage(accessToken: string, sender: { email: string }, recipient: string, html: string) {
-  const subject = `=?UTF-8?B?${encodeBase64('ShopeeLin · Báo cáo dư nợ')}?=`
+/*
+ * Report numbers are fetched in one PostgreSQL statement by get_report_email_snapshot.
+ * Its STABLE function sees one MVCC snapshot, preventing mixed totals across concurrent writes.
+ */
+
+async function sendGmailMessage(accessToken: string, sender: { email: string }, recipient: string, html: string, subjectText: string) {
+  const subject = `=?UTF-8?B?${encodeBase64(subjectText)}?=`
   const senderName = `=?UTF-8?B?${encodeBase64('ShopeeLin Admin')}?=`
   const mime = [
     `From: ${senderName} <${sender.email}>`,

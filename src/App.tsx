@@ -484,7 +484,7 @@ export default function App() {
         setCycles((current) => current.some((item) => item.id === cycle.id) ? current.map((item) => item.id === cycle.id ? { ...item, ...cycle } : item) : [cycle, ...current].sort((left, right) => right.starts_on.localeCompare(left.starts_on)))
       }} />}
         {displayTab === 'installments' && <InstallmentsPanel plans={plans} installmentQrStates={installmentQrStates} installmentQrNotes={installmentQrNotes} isAdmin={isAdmin} onRefreshPlanQr={refreshInstallmentQrUrl} onUpdated={loadData} />}
-        {isAdmin && tab === 'reports' && <ReportsPanel orders={orders} allocations={allocations} plans={plans} cycles={cycles} outstanding={outstanding} dataLoadedAt={dataLoadedAt} onUpdated={loadData} />}
+        {isAdmin && tab === 'reports' && <ReportsPanel cycles={cycles} onUpdated={loadData} />}
         {tab === 'accounts' && isAdmin && <AccountsPanel accounts={accounts} />}
         {tab === 'payment-settings' && isAdmin && <PaymentSettingsPanel settings={paymentSettings} currentImageUrl={paymentQrUrl} plans={plans} installmentQrStates={installmentQrStates} installmentQrNotes={installmentQrNotes} onRefreshPlanQr={refreshInstallmentQrUrl} onSaved={loadData} />}
       </div>
@@ -2221,7 +2221,33 @@ function supportsQrFileSharing() {
   }
 }
 
-function ReportsPanel({orders,allocations,plans,cycles,outstanding,dataLoadedAt,onUpdated}:{orders:Order[];allocations:OrderPaymentAllocation[];plans:InstallmentPlan[];cycles:any[];outstanding:number;dataLoadedAt:Date|null;onUpdated:()=>Promise<void>}){
+type ReportPreviewSnapshot = {
+  timestamp: string
+  content: {
+    outstanding: number
+    cycles: Array<{ id: string; label: string; starts_on: string; ends_on: string; amount: number }>
+    plans: Array<{ id: string; name: string; total_amount: number; total_paid: number }>
+  }
+}
+
+function isReportPreviewSnapshot(value: unknown): value is ReportPreviewSnapshot {
+  if (!value || typeof value !== 'object') return false
+  const snapshot = value as ReportPreviewSnapshot
+  return typeof snapshot.timestamp === 'string'
+    && Number.isFinite(Date.parse(snapshot.timestamp))
+    && Number.isSafeInteger(snapshot.content?.outstanding)
+    && Array.isArray(snapshot.content?.cycles)
+    && snapshot.content.cycles.every((cycle) => cycle
+      && typeof cycle.id === 'string' && typeof cycle.label === 'string'
+      && typeof cycle.starts_on === 'string' && typeof cycle.ends_on === 'string'
+      && Number.isSafeInteger(cycle.amount))
+    && Array.isArray(snapshot.content?.plans)
+    && snapshot.content.plans.every((plan) => plan
+      && typeof plan.id === 'string' && typeof plan.name === 'string'
+      && Number.isSafeInteger(plan.total_amount) && Number.isSafeInteger(plan.total_paid))
+}
+
+function ReportsPanel({cycles,onUpdated}:{cycles:any[];onUpdated:()=>Promise<void>}){
   const [showSendConfirmation, setShowSendConfirmation] = useState(false)
   const [notice, setNotice] = useState('')
   const [sending, setSending] = useState(false)
@@ -2230,43 +2256,48 @@ function ReportsPanel({orders,allocations,plans,cycles,outstanding,dataLoadedAt,
   })
   const [sendToAdmin, setSendToAdmin] = useState(true)
   const [sendToViewer, setSendToViewer] = useState(true)
+  const [reportSnapshot, setReportSnapshot] = useState<ReportPreviewSnapshot | null>(null)
+  const [reportLoading, setReportLoading] = useState(true)
+  const [reportPreviewVersion, setReportPreviewVersion] = useState(0)
   const selectedRecipients = [
     ...(sendToAdmin ? ['Admin'] : []),
     ...(sendToViewer ? ['Bé Lin'] : []),
   ]
-  const outstandingCycles = cycles
-    .map((cycle) => ({
-      cycle,
-      amount: summarizeOrderPaymentsByCycle(orders, allocations, [cycle.id]).unpaidAmount,
-    }))
-    .filter(({ amount }) => amount > 0)
-    .sort((left, right) => right.cycle.starts_on.localeCompare(left.cycle.starts_on))
-  const activePlans = plans.filter((plan) => plan.total_amount > plan.total_paid)
+  useEffect(() => {
+    let active = true
+    setReportLoading(true)
+    if (!supabase) {
+      setReportSnapshot(null)
+      setNotice('Không thể tải bản xem trước báo cáo.')
+      setReportLoading(false)
+      return () => { active = false }
+    }
+    void Promise.resolve(supabase.rpc('get_report_email_snapshot_for_admin')).then(({ data, error }) => {
+      if (!active) return
+      if (error || !isReportPreviewSnapshot(data)) {
+        setReportSnapshot(null)
+        setNotice('Không thể tải bản xem trước báo cáo. Hãy thử lại.')
+      } else {
+        setReportSnapshot(data)
+        setNotice('')
+      }
+      setReportLoading(false)
+    }).catch(() => {
+      if (!active) return
+      setReportSnapshot(null)
+      setNotice('Không thể tải bản xem trước báo cáo. Hãy thử lại.')
+      setReportLoading(false)
+    })
+    return () => { active = false }
+  }, [reportPreviewVersion])
+  const outstandingCycles = reportSnapshot?.content.cycles ?? []
+  const activePlans = (reportSnapshot?.content.plans ?? []).filter((plan) => plan.total_amount > plan.total_paid)
     .sort((left, right) => left.name.localeCompare(right.name, 'vi'))
-  const reportSnapshot = {
-    timestamp: dataLoadedAt?.toISOString() ?? '',
-    content: {
-      outstanding,
-      cycles: outstandingCycles.map(({ cycle, amount }) => ({
-        id: cycle.id,
-        label: cycle.label,
-        starts_on: cycle.starts_on,
-        ends_on: cycle.ends_on,
-        amount,
-      })),
-      plans: activePlans.map((plan) => ({
-        id: plan.id,
-        name: plan.name,
-        total_amount: plan.total_amount,
-        total_paid: plan.total_paid,
-      })),
-    },
-  }
-  const reportTimestamp = dataLoadedAt ? new Intl.DateTimeFormat('vi-VN', {
+  const reportTimestamp = reportSnapshot ? new Intl.DateTimeFormat('vi-VN', {
     dateStyle: 'long',
     timeStyle: 'short',
     timeZone: 'Asia/Ho_Chi_Minh',
-  }).format(dataLoadedAt) : 'chưa tải được số liệu'
+  }).format(new Date(reportSnapshot.timestamp)) : 'chưa tải được số liệu'
   const appLink = new URL(window.location.href)
   appLink.searchParams.set('tab', 'installments')
   const clearSendRequestId = () => {
@@ -2290,10 +2321,11 @@ function ReportsPanel({orders,allocations,plans,cycles,outstanding,dataLoadedAt,
       return
     }
     await onUpdated()
+    setReportPreviewVersion((version) => version + 1)
   }
 
   const confirmSend = async () => {
-    if (!supabase || sending || selectedRecipients.length === 0) return
+    if (!supabase || sending || reportLoading || !reportSnapshot || selectedRecipients.length === 0) return
     setSending(true)
     const requestId = sendRequestId || crypto.randomUUID()
     if (!sendRequestId) {
@@ -2326,6 +2358,7 @@ function ReportsPanel({orders,allocations,plans,cycles,outstanding,dataLoadedAt,
         if (failure?.status === 'stale_preview') {
           clearSendRequestId()
           await onUpdated()
+          setReportPreviewVersion((version) => version + 1)
           setNotice('Số liệu xem trước đã thay đổi hoặc quá 5 phút. Báo cáo đã được làm mới; vui lòng kiểm tra lại trước khi gửi.')
           setShowSendConfirmation(false)
           return
@@ -2402,6 +2435,9 @@ function ReportsPanel({orders,allocations,plans,cycles,outstanding,dataLoadedAt,
         <div className="new-report-meta">
           <div><span>Người nhận</span><strong>{selectedRecipients.length ? selectedRecipients.join(' · ') : 'Chưa chọn'}</strong></div>
           <div><span>Nội dung email</span><strong>Bản xem trước chính xác</strong></div>
+          <button className="secondary-button" type="button" disabled={reportLoading} onClick={() => setReportPreviewVersion((version) => version + 1)}>
+            {reportLoading ? 'Đang cập nhật…' : 'Cập nhật số liệu'}
+          </button>
         </div>
         <article className="new-report-email">
           <h3>ShopeeLin · Báo cáo dư nợ</h3>
@@ -2409,15 +2445,15 @@ function ReportsPanel({orders,allocations,plans,cycles,outstanding,dataLoadedAt,
 
           <section className="new-report-shopee" aria-labelledby="report-shopee-heading">
             <span id="report-shopee-heading">Tổng dư nợ Shopee chưa thanh toán</span>
-            <strong>{formatVnd(outstanding)}</strong>
+            <strong>{reportSnapshot ? formatVnd(reportSnapshot.content.outstanding) : '—'}</strong>
           </section>
           <p className="new-report-empty">Tổng dư nợ có thể khác tổng các kỳ nếu sổ có điều chỉnh đã ghi nhận.</p>
 
           <section className="new-report-section" aria-labelledby="report-cycles-heading">
             <h4 id="report-cycles-heading">Các kỳ Shopee còn dư nợ</h4>
             {outstandingCycles.length > 0 ? <ul className="new-report-cycle-list">
-              {outstandingCycles.map(({ cycle, amount }) => <li key={cycle.id}>
-                <span>{cycleDisplay(cycle)}</span><strong>{formatVnd(amount)}</strong>
+              {outstandingCycles.map((cycle) => <li key={cycle.id}>
+                <span>{cycleDisplay(cycle)}</span><strong>{formatVnd(cycle.amount)}</strong>
               </li>)}
             </ul> : <p className="new-report-empty">Hiện không còn kỳ Shopee nào có dư nợ.</p>}
           </section>
@@ -2460,7 +2496,7 @@ function ReportsPanel({orders,allocations,plans,cycles,outstanding,dataLoadedAt,
           {selectedRecipients.length === 0 && <p className="new-report-recipient-error" role="status">Chọn ít nhất một người nhận.</p>}
         </fieldset>
         <div className="new-report-actions">
-          <button className="primary-button" type="button" disabled={selectedRecipients.length === 0} onClick={openSendConfirmation}>Gửi Báo Cáo</button>
+          <button className="primary-button" type="button" disabled={reportLoading || !reportSnapshot || selectedRecipients.length === 0} onClick={openSendConfirmation}>Gửi Báo Cáo</button>
           <p>Email được gửi từ tài khoản Admin đã kết nối.</p>
         </div>
       </section>
