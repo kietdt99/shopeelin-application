@@ -280,8 +280,8 @@ select { border: 1px solid #d6d3d1; border-radius: 11px; padding: 12px; backgrou
 .order-filter-controls input[type="checkbox"], .filter-option input, .orders-mobile-sort-direction { accent-color: #16805b; }
 .filter-select-menu { border-color: #d5eee4; }
 .cycle-filter-option:hover, .order-search-suggestion:hover, .order-search-suggestion[aria-selected="true"] { color: #116b4a; background: #ecf8f2; }
-.apply-order-filters { background: #e8f6ef; color: #116b4a; }
-.apply-order-filters:hover:not(:disabled) { background: #d8efe3; }
+.apply-order-filters { background: #147a56; color: #fff; }
+.primary-button.apply-order-filters:hover:not(:disabled) { background: #07583f; }
 .cycle-payment-summary { border-color: #d5eee4; border-radius: 18px; background: linear-gradient(130deg, #f4fbf7 0%, #fff 68%); box-shadow: 0 9px 24px rgba(25, 101, 72, .055); }
 .cycle-payment-metric { border-color: #e0eee7; background: rgba(255,255,255,.82); }
 .cycle-payment-metric:first-child strong { color: #147650; }
@@ -537,7 +537,7 @@ select { border: 1px solid #d6d3d1; border-radius: 11px; padding: 12px; backgrou
 .new-report-email-brand > img { width: 42px; height: 42px; object-fit: contain; }
 .new-report-email-brand > div { display: grid; gap: 3px; }
 .new-report-email-brand > div > span { color: #173a36; font-size: 1.08rem; font-weight: 850; letter-spacing: -.035em; }
-.new-report-email-brand small { color: #658074; font-size: .68rem; font-weight: 750; letter-spacing: .1em; }
+.new-report-email-brand small { color: #607a6e; font-size: .68rem; font-weight: 750; letter-spacing: .1em; }
 .new-report-subject { display: grid; min-width: 0; gap: 4px; padding: 11px 13px; border: 1px solid #e1ece4; border-radius: 12px; background: #f7fbf8; }
 .new-report-subject span { color: #64766c; font-size: .78rem; font-weight: 650; }
 .new-report-subject strong { color: #264b3c; font-size: .91rem; overflow-wrap: anywhere; }
