@@ -1,39 +1,52 @@
 import { useId } from 'react'
+import debtIllustration from '../assets/sen-vuon-debt-illustration-v2.webp'
+import femalePortrait from '../assets/sen-vuon-avatar-female.webp'
+import malePortrait from '../assets/sen-vuon-avatar-male.webp'
 
-export type SenVuonProductKind = 'headphones' | 'watch' | 'tablet'
 export type SenVuonPortraitKind = 'female' | 'male'
 
-export function SenVuonProductIllustration({ kind }: { kind: SenVuonProductKind }) {
-  const title = kind === 'headphones' ? 'Tai nghe màu hồng' : kind === 'watch' ? 'Đồng hồ thông minh màu hồng' : 'Máy tính bảng màu hồng'
-
-  return <svg className={`sen-vuon-product-art sen-vuon-product-art--${kind}`} viewBox="0 0 160 112" role="img" aria-label={title}>
-    <ellipse cx="80" cy="96" rx="51" ry="8" fill="#dfc3d0" opacity=".48" />
-    {kind === 'headphones' && <g strokeLinecap="round" strokeLinejoin="round">
-      <path d="M40 65V49a40 40 0 0 1 80 0v16" fill="none" stroke="#8e536f" strokeWidth="11" />
-      <path d="M42 62V49a38 38 0 0 1 76 0v13" fill="none" stroke="#f3b3ca" strokeWidth="7" />
-      <rect x="31" y="56" width="24" height="39" rx="11" fill="#e685a9" stroke="#fff5f8" strokeWidth="4" />
-      <rect x="105" y="56" width="24" height="39" rx="11" fill="#e685a9" stroke="#fff5f8" strokeWidth="4" />
-      <rect x="36" y="62" width="14" height="26" rx="7" fill="#f9d8e4" />
-      <rect x="110" y="62" width="14" height="26" rx="7" fill="#f9d8e4" />
-    </g>}
-    {kind === 'watch' && <g strokeLinejoin="round">
-      <path d="M63 15q17-10 34 0l5 22H58zM58 75h44l-5 22q-17 10-34 0z" fill="#e797b2" stroke="#c97898" strokeWidth="2" />
-      <rect x="48" y="30" width="64" height="55" rx="17" fill="#d184a0" />
-      <rect x="53" y="33" width="54" height="49" rx="14" fill="#f8e6ed" stroke="#fff" strokeWidth="3" />
-      <rect x="58" y="38" width="44" height="39" rx="10" fill="#fff8fb" />
-      <path d="M80 45c-7-10-18-2-12 6l12 13 12-13c6-8-5-16-12-6z" fill="#e887a8" />
-      <path d="M64 70h32" stroke="#81b69a" strokeWidth="3" strokeLinecap="round" />
-    </g>}
-    {kind === 'tablet' && <g strokeLinejoin="round">
-      <path d="m46 27 76 5-9 60-74-5z" fill="#d18ba6" />
-      <path d="m36 23 78 4-8 61-77-5z" fill="#fff" stroke="#8e536f" strokeWidth="3" />
-      <path d="m41 29 67 3-6 49-66-4z" fill="#fae6ee" />
-      <path d="M49 68c11-16 22-18 31-7s17 8 25-5l-3 25-53-3z" fill="#f1b7cc" />
-      <path d="M54 53c7-10 13-8 17 0" fill="none" stroke="#c97699" strokeWidth="3" strokeLinecap="round" />
-      <circle cx="74" cy="83" r="2" fill="#9c657c" />
-    </g>}
-    <path d="M21 24c8-5 12-4 17 0-7 0-10 3-12 8-1-4-2-6-5-8zM130 20c5-4 10-4 15-1-6 1-9 4-10 8-1-3-2-5-5-7z" fill="#91c9a8" />
+export function SenVuonLotusArt({ className = 'preview-lotus-art' }: { className?: string }) {
+  const id = useId().replace(/:/g, '')
+  return <svg className={className} viewBox="0 0 360 150" aria-hidden="true">
+    <defs>
+      <linearGradient id={`${id}-lotus-water`} x1="0" x2="1" y1="0" y2="1"><stop stopColor="#e7fbf1"/><stop offset=".52" stopColor="#a9e6cf"/><stop offset="1" stopColor="#69c6ab"/></linearGradient>
+      <linearGradient id={`${id}-lotus-petal`} x1="0" x2=".8" y1="0" y2="1"><stop stopColor="#fffafd"/><stop offset=".48" stopColor="#ffc7d9"/><stop offset="1" stopColor="#e86e9b"/></linearGradient>
+      <linearGradient id={`${id}-lotus-leaf`} x1="0" x2="1" y1="0" y2="1"><stop stopColor="#b3e69a"/><stop offset=".5" stopColor="#62bc7b"/><stop offset="1" stopColor="#21835d"/></linearGradient>
+    </defs>
+    <path d="M0 116c48-21 91-26 139-5 57-42 116-47 221-13v52H0Z" fill={`url(#${id}-lotus-water)`}/>
+    <path d="M0 104c41-14 75-13 110-1m84-17c42-17 84-16 132-1" fill="none" stroke="#72b985" strokeWidth="13" strokeLinecap="round" opacity=".2"/>
+    <path d="M-10 130c43-13 86-10 130 3m34-10c46-17 100-15 149 1m7-14c20-6 40-5 62 2" fill="none" stroke="#f2fffa" strokeWidth="2" opacity=".78"/>
+    <path d="M8 142c26-7 53-7 82 0m30-9c21-5 43-4 64 2m105 7c21-7 41-6 62 1" fill="none" stroke="#fff" strokeWidth="1.4" opacity=".72"/>
+    <ellipse cx="273" cy="133" rx="42" ry="5" fill="#fff" opacity=".28"/><ellipse cx="183" cy="135" rx="39" ry="4" fill="#fff" opacity=".42"/>
+    <path d="M48 124c35-28 70-28 103 0-35 26-69 26-103 0Zm115 2c34-31 70-32 108-5-34 29-69 31-108 5Z" fill={`url(#${id}-lotus-leaf)`}/>
+    <path d="M128 124 72 116m78 10 64-14m-34 12 71-2" stroke="#d8f3c9" strokeWidth="1.8" opacity=".9"/>
+    <path d="M217 125c-19-27-44-42-73-44 11 31 35 48 73 44Zm-1 1c29-31 62-43 98-34-19 32-51 45-98 34Z" fill={`url(#${id}-lotus-leaf)`}/>
+    <path d="M220 124c-8-11-13-25-14-39m9 40 51-28m30 1 9 24" fill="none" stroke="#daf3d5" strokeWidth="1.5" opacity=".92"/>
+    <path d="M243 91c-25-22-31-47-19-73 28 13 39 35 19 73Zm4-2c-9-36 2-62 28-80 18 29 10 54-28 80Zm2 3c14-37 39-53 72-50-5 34-27 51-72 50Zm-4-1c-34-14-47-38-38-68 31 8 46 29 38 68Z" fill={`url(#${id}-lotus-petal)`} stroke="#fff8fb" strokeWidth="1.4"/>
+    <path d="M248 91c-9-20-7-39 1-59 11 19 12 39-1 59Z" fill="#f5a7c0"/><circle cx="247" cy="83" r="8" fill="#f6ba49"/><circle cx="244" cy="81" r="2" fill="#fff2b4"/><circle cx="251" cy="84" r="2" fill="#fff2b4"/>
+    <path d="M250 103c-4 13-5 22-4 34" fill="none" stroke="#3c9b68" strokeWidth="4" strokeLinecap="round"/>
+    <g transform="translate(143 105) scale(.43)"><path d="M0 0c-22-20-25-41-14-61 22 10 30 28 14 61Zm2-2c-6-28 2-49 22-63 13 23 8 43-22 63Zm2 3c12-29 31-42 57-39-4 27-22 41-57 39Zm-5 0c-28-11-38-30-30-54 25 6 37 23 30 54Z" fill={`url(#${id}-lotus-petal)`} stroke="#fff8fb" strokeWidth="2"/><circle cx="5" cy="-4" r="7" fill="#f6ba49"/><path d="M4 8v30" stroke="#3c9b68" strokeWidth="5" strokeLinecap="round"/></g>
+    <path d="M18 134c12-4 28-4 42 0m101 5c13-4 28-4 41 0m95-10c11-3 22-3 34 0" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" opacity=".82"/>
   </svg>
+}
+
+
+export function SenVuonDebtIllustration({ className = '' }: { className?: string }) {
+  return <img className={`sen-vuon-debt-illustration${className ? ` ${className}` : ''}`} src={debtIllustration} alt="" aria-hidden="true" />
+}
+
+export function SenVuonProductImage() {
+  return <svg className="sen-vuon-product-image sen-vuon-product-image--generic" viewBox="0 0 160 112" aria-hidden="true">
+    <ellipse cx="80" cy="96" rx="48" ry="7" fill="#d9e9dc" />
+    <path d="m43 40 37-21 38 21v43L80 104 43 83z" fill="#f8e8ee" stroke="#d888a5" strokeWidth="3" strokeLinejoin="round" />
+    <path d="m43 40 37 21 38-21M80 61v43" fill="none" stroke="#d888a5" strokeWidth="3" strokeLinejoin="round" />
+    <path d="M80 28c-10-14-22-6-15 3l15 15 15-15c7-9-5-17-15-3Z" fill="#e98bab" />
+    <path d="M32 88c10-9 21-10 33-3-10 10-21 11-33 3Zm63 0c10-9 21-10 33-3-10 10-21 11-33 3Z" fill="#82bc8a" />
+  </svg>
+}
+
+export function SenVuonPortraitAsset({ kind }: { kind: SenVuonPortraitKind }) {
+  return <img className={`sen-vuon-portrait-asset sen-vuon-portrait-asset--${kind}`} src={kind === 'female' ? femalePortrait : malePortrait} alt="" aria-hidden="true" />
 }
 
 export function SenVuonPortraitIllustration({ kind }: { kind: SenVuonPortraitKind }) {

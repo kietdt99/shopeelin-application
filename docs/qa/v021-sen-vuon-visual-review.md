@@ -24,6 +24,20 @@ Approved references compared side by side:
 
 The first fidelity pass had product status badges above product titles, compressed current-cycle text, and plain role labels. In `43c3923`, badges moved beside titles, current-cycle label/date/copy got separate lines, and Admin/Viewer roles gained the pink crown pill. Later passes removed preview chrome by default, cleared the debt amount from the bag, restored two mobile plan cards, and narrowed the right drawer. Final9 adds the illustrated lotus and water edge, a smaller bag, and the approved 74vw drawer proportion.
 
+## Illustration asset pass
+
+On 2026-12-06, the debt-card bag and lotus, overview lotus scene, and installment thumbnails were aligned to the approved soft illustrated treatment. The same artwork renders in the isolated preview and working app. Per product-owner direction, every default installment thumbnail now uses one centered, generic parcel illustration instead of implying a specific product. Actual Shopee item image URLs continue to show their real product images. The active debt-card image is `sen-vuon-debt-illustration-v2.webp` (182 KB).
+
+Fresh app and isolated-preview captures are in `test-results/sen-vuon-image-review/`: actual app and demo at Chrome desktop and mobile 390px. The illustration review E2E passed 2/2. Desktop product art stays inside its card wells. Admin mobile uses the compact header arrow to open Orders, leaving the bag illustration and debt amount unobstructed; the Viewer payment action remains visible.
+
+After the final mobile sizing pass, validation passed: `pnpm build`, `pnpm test:unit` (71/71), and focused local-preview plus Viewer no-clipping E2E (4/4 on Chrome desktop and mobile 390px). The production build still reports its existing 526 KB JS chunk warning; the illustration assets add 358 KB total.
+
+After the generic-thumbnail update on 2026-12-06, `pnpm build` passed and the focused local-preview isolation plus Viewer no-clipping run passed 12/12 across Chrome/Edge desktop and 390px/320px mobile. Fresh desktop/mobile screenshots are under `test-results/v021-generic-installment-image/`; the fallback parcel sits centered in each installment image frame without clipping.
+
+A follow-up whole-app image pass extends the same soft illustrated style beyond the Overview mockup: Admin and Tester Quèn share an illustrated male default avatar, Bé Lin has a matching illustrated female avatar, and installment/default order thumbnails use the generic parcel illustration. These visuals are shared by the real app and local preview. Real Shopee item image URLs and user-uploaded payment QR images remain intact; Shopee images are contained in the pastel thumbnail frame. The avatar art uses `sen-vuon-avatar-female.webp` (67 KB) and `sen-vuon-avatar-male.webp` (51 KB).
+
+A broader combined visual run passed 20/24. The four failures were stale Viewer E2E assumptions on mobile: the suite queries the desktop-only `.v020-debt-card` and expects the old “Dư nợ Shopee” heading, while the responsive view uses `.mobile-installment-card` and “Công nợ Shopee”; the keyboard path check also expects a payment button to receive focus from its current Tab step. These checks still need to be reconciled with the current responsive UI; the targeted preview-isolation and layout checks passed.
+
 ## Remaining visual differences
 
 The final9 candidate was compared directly with all approved Admin desktop, Viewer desktop/mobile, and right-drawer references:

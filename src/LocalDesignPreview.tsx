@@ -1,13 +1,10 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from 'react'
 import {
   BarChart3, Check, ChevronRight, CreditCard, Crown, House, LogOut, Menu, Package,
   QrCode, ReceiptText, Users, Wallet, X,
 } from 'lucide-react'
-import headphonesPhoto from './assets/design-preview/headphones.jpg'
-import shoppingBagPhoto from './assets/design-preview/shopping-bag.png'
-import tabletPhoto from './assets/design-preview/tablet.jpg'
-import watchPhoto from './assets/design-preview/watch.jpg'
 import { BrandLogo } from './components/BrandLogo'
+import { SenVuonDebtIllustration, SenVuonLotusArt, SenVuonPortraitAsset, SenVuonProductImage, type SenVuonPortraitKind } from './components/SenVuonIllustrations'
 import './local-design-preview.css'
 
 type PreviewRole = 'admin' | 'viewer'
@@ -19,7 +16,7 @@ const people = {
   admin: { name: 'Bé Kịt Thần Kỳ', role: 'Admin', face: 'male' },
   tester: { name: 'Tester Quèn', role: 'Viewer', face: 'male' },
   viewer: { name: 'Bé Lin', role: 'Viewer', face: 'female' },
-}
+} as const
 
 const navItems: Array<{ page: PreviewPage; label: string; viewerLabel?: string; icon: typeof House; adminOnly?: boolean }> = [
   { page: 'overview', label: 'Tổng Quan', icon: House },
@@ -31,10 +28,10 @@ const navItems: Array<{ page: PreviewPage; label: string; viewerLabel?: string; 
 ]
 
 const plans = [
-  { name: 'Tai nghe Bluetooth', kind: 'headphones', total: 3000000, paid: 2000000, months: 'Trả góp 3 tháng', count: '2/3' },
-  { name: 'Đồng hồ thông minh', kind: 'watch', total: 4800000, paid: 4000000, months: 'Trả góp 6 tháng', count: '5/6' },
-  { name: 'Máy tính bảng', kind: 'tablet', total: 6000000, paid: 1500000, months: 'Trả góp 8 tháng', count: '2/8' },
-]
+  { name: 'Tai nghe Bluetooth', total: 3000000, paid: 2000000, months: 'Trả góp 3 tháng', count: '2/3' },
+  { name: 'Đồng hồ thông minh', total: 4800000, paid: 4000000, months: 'Trả góp 6 tháng', count: '5/6' },
+  { name: 'Máy tính bảng', total: 6000000, paid: 1500000, months: 'Trả góp 8 tháng', count: '2/8' },
+] as const
 
 const unpaidOrders = [
   { date: '04/12/2026', cycle: '12.2026', description: 'Nước khoáng đóng chai · 24 chai', amount: 189000 },
@@ -196,36 +193,28 @@ function PreviewNav({ items, page, onNavigate, role }: { items: typeof navItems;
   return <nav className="preview-nav" aria-label="Điều hướng chính">{items.map(({ page: itemPage, label, viewerLabel, icon: Icon }) => <button type="button" key={itemPage} className={page === itemPage ? 'is-active' : ''} aria-current={page === itemPage ? 'page' : undefined} onClick={() => onNavigate(itemPage)}><Icon size={20} /><span>{role === 'viewer' && viewerLabel ? viewerLabel : label}</span>{itemPage !== 'overview' && <ChevronRight className="preview-nav-chevron" size={17} />}</button>)}</nav>
 }
 
-function ProfilePanel({ person, compact = false }: { person: typeof people.admin; compact?: boolean }) {
+function ProfilePanel({ person, compact = false }: { person: typeof people[keyof typeof people]; compact?: boolean }) {
   return <div className={`preview-profile${compact ? ' preview-profile--compact' : ''}`}><Avatar face={person.face} name={person.name} /><span><strong>{person.name}</strong><small className="preview-profile-role"><Crown size={12} aria-hidden="true" />{person.role}</small></span></div>
 }
 
-function Avatar({ face, name }: { face: string; name: string }) {
-  const id = useId().replace(/:/g, '')
+function Avatar({ face, name }: { face: SenVuonPortraitKind; name: string }) {
   return <span className={`preview-avatar preview-avatar--${face}`} role="img" aria-label={`Avatar ${name}`}>
-    {face === 'female' ? <svg viewBox="0 0 64 64" aria-hidden="true">
-      <defs><linearGradient id={`${id}-lin-bg`} x1="0" x2="1" y1="0" y2="1"><stop stopColor="#fff5f8"/><stop offset="1" stopColor="#f6c8d8"/></linearGradient><linearGradient id={`${id}-lin-hair`} x1="0" x2="1" y1="0" y2="1"><stop stopColor="#684a43"/><stop offset="1" stopColor="#352c2d"/></linearGradient><linearGradient id={`${id}-lin-shirt`} x1="0" x2="1"><stop stopColor="#f6b6cc"/><stop offset="1" stopColor="#df7e9f"/></linearGradient></defs>
-      <circle cx="32" cy="32" r="31" fill={`url(#${id}-lin-bg)`}/><circle cx="32" cy="32" r="27" fill="#ffe8f0"/>
-      <path d="M8 63c1-12 7-19 17-22h14c10 3 16 10 17 22" fill={`url(#${id}-lin-shirt)`}/><path d="m23 41 9 9 9-9 4 4-6 18H25l-6-18Z" fill="#fff2f6"/><path d="M14 31C9 10 20 4 32 5c15 1 23 13 17 31l-3 13H18Z" fill={`url(#${id}-lin-hair)`}/>
-      <path d="M19 27c0-10 5-17 13-17s14 7 14 17v8c0 11-7 17-14 17s-13-6-13-17Z" fill="#f6c9ac"/><path d="M18 28c0-15 8-21 17-19 8 1 12 7 12 17-6-1-12-6-15-12-3 7-8 11-14 14Z" fill="url(#lin-hair)"/><path d="M18 28c-3 8-2 17 2 23l4-11-1-13Zm28 0c3 8 2 17-2 23l-4-11 1-13Z" fill="#4a3532"/>
-      <path d="M24 33q2-2 4 0m8 0q2-2 4 0" fill="none" stroke="#543833" strokeWidth="1.6" strokeLinecap="round"/><path d="M27 40q5 5 10 0" fill="none" stroke="#b95d69" strokeWidth="1.6" strokeLinecap="round"/><ellipse cx="22" cy="38" rx="3" ry="2" fill="#ef8da8" opacity=".65"/><ellipse cx="42" cy="38" rx="3" ry="2" fill="#ef8da8" opacity=".65"/><path d="m46 17 2-4 2 4 4 2-4 2-2 4-2-4-4-2Z" fill="#fff" opacity=".9"/><circle cx="18" cy="18" r="1.5" fill="#fff"/>
-    </svg> : <svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id={`${id}-male-bg`} x1="0" x2="1" y1="0" y2="1"><stop stopColor="#e8f7f4"/><stop offset="1" stopColor="#b8d9d5"/></linearGradient></defs><circle cx="32" cy="32" r="31" fill={`url(#${id}-male-bg)`}/><path d="M8 63c1-13 8-20 18-22h12c10 2 17 9 18 22" fill="#4c9878"/><path d="m23 41 9 8 9-8 4 5-6 17H25l-6-17Z" fill="#e6f3ee"/><ellipse cx="32" cy="29" rx="15" ry="18" fill="#f2c5a7"/><path d="M17 26C15 12 23 7 33 7c11 0 17 7 15 19-6-3-10-8-12-13-5 7-11 10-19 13Z" fill="#354b45"/><path d="m18 27-2 10 5-3m25-7 2 10-5-3" fill="#354b45"/><path d="M25 30h1m12 0h1" stroke="#493832" strokeWidth="2" strokeLinecap="round"/><path d="M28 38q4 3 8 0" fill="none" stroke="#a9585d" strokeWidth="1.6" strokeLinecap="round"/></svg>}
+    <SenVuonPortraitAsset kind={face} />
   </span>
 }
-
 function OverviewPage({ role, onNavigate }: { role: PreviewRole; onNavigate: (page: PreviewPage) => void }) {
   return <>
-    <div className="preview-overview-hero"><section className="preview-welcome"><div><span className="preview-eyebrow">SEN VƯỜN · QUẢN LÝ TÀI CHÍNH</span><h1>Tổng quan tài chính</h1><p>Theo dõi công nợ Shopee &amp; trả góp của bạn</p></div><LotusArt /></section>
-    <section className="preview-debt-card" aria-labelledby="preview-debt-title"><div className="preview-debt-copy"><div className="preview-debt-title"><span className="preview-shopee-bag" aria-hidden="true"><svg viewBox="0 0 70 68"><path d="M19 21v-7a16 16 0 0 1 32 0v7" fill="none" stroke="#d74429" strokeWidth="6" strokeLinecap="round"/><path d="M5 20h60l-5 46H10Z" fill="#f45b39"/><path d="M12 27h46l-5 34H17Z" fill="#ed4d2d"/><text x="35" y="52" textAnchor="middle" fill="#fff" fontFamily="Arial,sans-serif" fontSize="31" fontWeight="600">S</text></svg></span><span><h2 id="preview-debt-title">Công nợ Shopee</h2><p>Số tiền còn phải thanh toán</p></span></div><strong className="preview-debt-amount">{money(shopeeDebt)}</strong><span className="preview-due"><ReceiptText size={17} /> Đến hạn gần nhất: <b>25/01/2027</b></span></div><LotusArt className="preview-lotus-art preview-debt-lotus" /><BagArt /></section></div>
+    <div className="preview-overview-hero"><section className="preview-welcome"><div><span className="preview-eyebrow">SEN VƯỜN · QUẢN LÝ TÀI CHÍNH</span><h1>Tổng quan tài chính</h1><p>Theo dõi công nợ Shopee &amp; trả góp của bạn</p></div><SenVuonLotusArt /></section>
+    <section className="preview-debt-card" aria-labelledby="preview-debt-title"><div className="preview-debt-copy"><div className="preview-debt-title"><span className="preview-shopee-bag" aria-hidden="true"><svg viewBox="0 0 70 68"><path d="M19 21v-7a16 16 0 0 1 32 0v7" fill="none" stroke="#d74429" strokeWidth="6" strokeLinecap="round"/><path d="M5 20h60l-5 46H10Z" fill="#f45b39"/><path d="M12 27h46l-5 34H17Z" fill="#ed4d2d"/><text x="35" y="52" textAnchor="middle" fill="#fff" fontFamily="Arial,sans-serif" fontSize="31" fontWeight="600">S</text></svg></span><span><h2 id="preview-debt-title">Công nợ Shopee</h2><p>Số tiền còn phải thanh toán</p></span></div><strong className="preview-debt-amount">{money(shopeeDebt)}</strong><span className="preview-due"><ReceiptText size={17} /> Đến hạn gần nhất: <b>25/01/2027</b></span></div><SenVuonLotusArt className="preview-lotus-art preview-debt-lotus" /><SenVuonDebtIllustration className="preview-bag-art" /></section></div>
     <section className="preview-section"><header className="preview-section-heading"><div><span className="preview-eyebrow">KẾ HOẠCH THANH TOÁN</span><h2>Tiến độ trả góp</h2></div><button type="button" className="preview-see-all" onClick={() => onNavigate('installments')}>Xem tất cả <ChevronRight size={18} /></button></header><div className="preview-plan-grid">{plans.filter(plan => plan.total > plan.paid).map(plan => <PlanCard key={plan.name} plan={plan} />)}</div></section>
-    <section className="preview-cycle"><span className="preview-cycle-icon"><ReceiptText size={23} /></span><span className="preview-cycle-copy"><small>Kỳ hiện tại</small><strong>12.2026 (21/11/2026 – 20/12/2026)</strong><span>Giao dịch và lịch sử được tổng hợp theo kỳ.</span></span><LotusArt className="preview-lotus-art preview-lotus-art--cycle" /></section>
+    <section className="preview-cycle"><span className="preview-cycle-icon"><ReceiptText size={23} /></span><span className="preview-cycle-copy"><small>Kỳ hiện tại</small><strong>12.2026 (21/11/2026 – 20/12/2026)</strong><span>Giao dịch và lịch sử được tổng hợp theo kỳ.</span></span><SenVuonLotusArt className="preview-lotus-art preview-lotus-art--cycle" /></section>
     {role === 'admin' && <div className="preview-overview-actions"><button type="button" onClick={() => onNavigate('orders')}><Package size={18} /> Quản Lý Đơn Hàng</button><button type="button" onClick={() => onNavigate('reports')}><BarChart3 size={18} /> Quản Lý Báo Cáo</button></div>}
   </>
 }
 
 function PlanCard({ plan }: { plan: typeof plans[number] }) {
   const percent = Math.round((plan.paid / plan.total) * 100)
-  return <article className="preview-plan-card"><div className="preview-product-art"><ProductArt kind={plan.kind} /></div><div className="preview-plan-info"><div className="preview-plan-title-row"><h3>{plan.name}</h3><span className="preview-plan-status">Đang trả góp</span></div><p>{money(plan.total)} <span>·</span> {plan.months}</p><div className="preview-progress-line"><span role="progressbar" aria-label={`Tiến độ trả góp ${plan.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-valuetext={`Đã trả ${percent} phần trăm`}><i style={{ width: `${percent}%` }} /></span><b>{plan.count}</b></div><div className="preview-plan-totals"><span>Đã trả: {money(plan.paid)}</span><span>Còn lại: {money(plan.total - plan.paid)}</span></div></div></article>
+  return <article className="preview-plan-card"><div className="preview-product-art"><SenVuonProductImage /></div><div className="preview-plan-info"><div className="preview-plan-title-row"><h3>{plan.name}</h3><span className="preview-plan-status">Đang trả góp</span></div><p>{money(plan.total)} <span>·</span> {plan.months}</p><div className="preview-progress-line"><span role="progressbar" aria-label={`Tiến độ trả góp ${plan.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-valuetext={`Đã trả ${percent} phần trăm`}><i style={{ width: `${percent}%` }} /></span><b>{plan.count}</b></div><div className="preview-plan-totals"><span>Đã trả: {money(plan.paid)}</span><span>Còn lại: {money(plan.total - plan.paid)}</span></div></div></article>
 }
 
 function OrdersPage({ role }: { role: PreviewRole }) {
@@ -244,7 +233,7 @@ function InstallmentsPage() {
 function ReportsPage({ triggerRef, onOpen }: { triggerRef: RefObject<HTMLButtonElement>; onOpen: () => void }) {
   return <PageScaffold title="Quản Lý Báo Cáo" subtitle="Xem trước báo cáo dư nợ gửi qua email." icon={<BarChart3 />}>
     <div className="preview-report-card">
-      <div className="preview-report-heading"><LotusArt /><span className="preview-eyebrow">EMAIL BÁO CÁO · SHOPEELIN</span><h2>ShopeeLin · Báo cáo dư nợ 06/12/2026</h2><p>Tổng dư nợ Shopee</p><strong>{money(shopeeDebt)}</strong></div>
+      <div className="preview-report-heading"><SenVuonLotusArt /><span className="preview-eyebrow">EMAIL BÁO CÁO · SHOPEELIN</span><h2>ShopeeLin · Báo cáo dư nợ 06/12/2026</h2><p>Tổng dư nợ Shopee</p><strong>{money(shopeeDebt)}</strong></div>
       <h3>Các kỳ Shopee còn nợ</h3>
       {unpaidCycles.filter(cycle => cycle.amount > 0).map(cycle => <div className="preview-report-plan" key={cycle.cycle}><span><b>{cycle.cycle}</b><small>{cycle.dates}</small></span><b>{money(cycle.amount)}</b></div>)}
       <p className="preview-report-footnote">Tổng Shopee: {money(shopeeDebt)} · bằng tổng các đơn chưa thanh toán.</p>
@@ -296,42 +285,3 @@ function PageScaffold({ title, subtitle, icon, children }: { title: string; subt
 }
 
 function Metric({ label, value }: { label: string; value: string }) { return <div className="preview-metric"><small>{label}</small><strong>{value}</strong></div> }
-
-function LotusArt({ className = 'preview-lotus-art' }: { className?: string }) {
-  const id = useId().replace(/:/g, '')
-  return <svg className={className} viewBox="0 0 360 150" aria-hidden="true">
-    <defs>
-      <linearGradient id={`${id}-lotus-water`} x1="0" x2="1" y1="0" y2="1"><stop stopColor="#e7fbf1"/><stop offset=".52" stopColor="#a9e6cf"/><stop offset="1" stopColor="#69c6ab"/></linearGradient>
-      <linearGradient id={`${id}-lotus-petal`} x1="0" x2=".8" y1="0" y2="1"><stop stopColor="#fffafd"/><stop offset=".48" stopColor="#ffc7d9"/><stop offset="1" stopColor="#e86e9b"/></linearGradient>
-      <linearGradient id={`${id}-lotus-leaf`} x1="0" x2="1" y1="0" y2="1"><stop stopColor="#b3e69a"/><stop offset=".5" stopColor="#62bc7b"/><stop offset="1" stopColor="#21835d"/></linearGradient>
-    </defs>
-    <path d="M0 116c48-21 91-26 139-5 57-42 116-47 221-13v52H0Z" fill={`url(#${id}-lotus-water)`}/>
-    <path d="M0 104c41-14 75-13 110-1m84-17c42-17 84-16 132-1" fill="none" stroke="#72b985" strokeWidth="13" strokeLinecap="round" opacity=".2"/>
-    <path d="M-10 130c43-13 86-10 130 3m34-10c46-17 100-15 149 1m7-14c20-6 40-5 62 2" fill="none" stroke="#f2fffa" strokeWidth="2" opacity=".78"/>
-    <path d="M8 142c26-7 53-7 82 0m30-9c21-5 43-4 64 2m105 7c21-7 41-6 62 1" fill="none" stroke="#fff" strokeWidth="1.4" opacity=".72"/>
-    <ellipse cx="273" cy="133" rx="42" ry="5" fill="#fff" opacity=".28"/><ellipse cx="183" cy="135" rx="39" ry="4" fill="#fff" opacity=".42"/>
-    <path d="M48 124c35-28 70-28 103 0-35 26-69 26-103 0Zm115 2c34-31 70-32 108-5-34 29-69 31-108 5Z" fill={`url(#${id}-lotus-leaf)`}/>
-    <path d="M128 124 72 116m78 10 64-14m-34 12 71-2" stroke="#d8f3c9" strokeWidth="1.8" opacity=".9"/>
-    <path d="M217 125c-19-27-44-42-73-44 11 31 35 48 73 44Zm-1 1c29-31 62-43 98-34-19 32-51 45-98 34Z" fill={`url(#${id}-lotus-leaf)`}/>
-    <path d="M220 124c-8-11-13-25-14-39m9 40 51-28m30 1 9 24" fill="none" stroke="#daf3d5" strokeWidth="1.5" opacity=".92"/>
-    <path d="M243 91c-25-22-31-47-19-73 28 13 39 35 19 73Zm4-2c-9-36 2-62 28-80 18 29 10 54-28 80Zm2 3c14-37 39-53 72-50-5 34-27 51-72 50Zm-4-1c-34-14-47-38-38-68 31 8 46 29 38 68Z" fill={`url(#${id}-lotus-petal)`} stroke="#fff8fb" strokeWidth="1.4"/>
-    <path d="M248 91c-9-20-7-39 1-59 11 19 12 39-1 59Z" fill="#f5a7c0"/><circle cx="247" cy="83" r="8" fill="#f6ba49"/><circle cx="244" cy="81" r="2" fill="#fff2b4"/><circle cx="251" cy="84" r="2" fill="#fff2b4"/>
-    <path d="M250 103c-4 13-5 22-4 34" fill="none" stroke="#3c9b68" strokeWidth="4" strokeLinecap="round"/>
-    <g transform="translate(143 105) scale(.43)"><path d="M0 0c-22-20-25-41-14-61 22 10 30 28 14 61Zm2-2c-6-28 2-49 22-63 13 23 8 43-22 63Zm2 3c12-29 31-42 57-39-4 27-22 41-57 39Zm-5 0c-28-11-38-30-30-54 25 6 37 23 30 54Z" fill={`url(#${id}-lotus-petal)`} stroke="#fff8fb" strokeWidth="2"/><circle cx="5" cy="-4" r="7" fill="#f6ba49"/><path d="M4 8v30" stroke="#3c9b68" strokeWidth="5" strokeLinecap="round"/></g>
-    <path d="M18 134c12-4 28-4 42 0m101 5c13-4 28-4 41 0m95-10c11-3 22-3 34 0" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" opacity=".82"/>
-  </svg>
-}
-
-function BagArt() {
-  return <span className="preview-bag-art" aria-hidden="true"><img src={shoppingBagPhoto} alt="" /><span>S</span></span>
-}
-
-const previewProductPhotos: Record<string, string> = {
-  headphones: headphonesPhoto,
-  watch: watchPhoto,
-  tablet: tabletPhoto,
-}
-
-function ProductArt({ kind }: { kind: string }) {
-  return <img className={`preview-product-photo preview-product-photo--${kind}`} src={previewProductPhotos[kind] ?? previewProductPhotos.tablet} alt="" aria-hidden="true" />
-}

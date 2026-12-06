@@ -424,6 +424,20 @@
   .local-preview *, .local-preview *::before, .local-preview *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 
+/* Use the same hand-painted Sen Vườn assets in the demo and the working app. */
+.preview-overview-hero .preview-welcome { background-image: linear-gradient(100deg, rgba(255,255,255,.94), rgba(246,253,249,.88) 58%, rgba(218,245,230,.62)); }
+.preview-overview-hero .preview-debt-card { isolation: isolate; }
+.preview-overview-hero .preview-debt-copy { position: relative; z-index: 3; }
+.preview-overview-hero .preview-bag-art { right: -3%; bottom: 0; z-index: 2; display: block; width: auto; height: 100%; max-width: none; aspect-ratio: auto; object-fit: contain; object-position: right bottom; filter: drop-shadow(0 8px 9px rgba(119,65,83,.12)); pointer-events: none; }
+.preview-overview-hero .preview-bag-art::before, .preview-overview-hero .preview-bag-art::after { display: none; }
+.preview-overview-hero .preview-bag-art > img { display: block; width: auto; height: 100%; max-width: none; object-fit: contain; object-position: right bottom; }
+.preview-content .preview-plan-grid .preview-product-art { padding: 0; background: linear-gradient(145deg, #fff8fb, #f7e9ee); }
+.preview-product-art > .sen-vuon-product-image { border-radius: inherit; }
+.preview-avatar > .sen-vuon-portrait-art, .preview-avatar > .sen-vuon-portrait-asset { display: block; width: 100%; height: 100%; object-fit: contain; }
+@media (max-width: 760px) {
+  .preview-overview-hero .preview-bag-art { right: -22%; bottom: 0; width: auto; height: 100%; max-width: none; }
+}
+
 /* Composition pass against the approved Sen Vườn desktop and phone references. */
 .local-preview {
   position: relative;
@@ -672,3 +686,19 @@
   .preview-overview-hero .preview-bag-art::before { border-width: 3px; }
   .preview-overview-hero .preview-bag-art > span { font-size: 22px; }
 }
+
+/* Final shared artwork overrides after responsive composition layers. */
+.preview-overview-hero .preview-welcome { background-image: linear-gradient(100deg, rgba(255,255,255,.94), rgba(246,253,249,.88) 58%, rgba(218,245,230,.62)); }
+.preview-overview-hero .preview-debt-card { isolation: isolate; }
+.preview-overview-hero .preview-debt-copy { position: relative; z-index: 3; }
+.preview-overview-hero .preview-bag-art { right: -2%; bottom: 0; z-index: 2; display: block; width: auto; height: 100%; max-width: none; aspect-ratio: auto; object-fit: contain; object-position: right bottom; filter: drop-shadow(0 8px 9px rgba(119,65,83,.12)); pointer-events: none; }
+.preview-overview-hero .preview-bag-art::before, .preview-overview-hero .preview-bag-art::after { display: none; }
+.preview-overview-hero .preview-bag-art > img { display: block; width: auto; height: 100%; max-width: none; object-fit: contain; object-position: right bottom; }
+.preview-content .preview-plan-grid .preview-product-art { padding: 0; background: linear-gradient(145deg, #fff8fb, #f7e9ee); }
+.preview-product-art > .sen-vuon-product-image { border-radius: inherit; }
+.preview-avatar > .sen-vuon-portrait-art, .preview-avatar > .sen-vuon-portrait-asset { display: block; width: 100%; height: 100%; object-fit: contain; }
+@media (max-width: 760px) {
+  .preview-overview-hero .preview-bag-art { right: -18%; bottom: 0; width: auto; height: 100%; max-width: none; }
+}
+.preview-overview-hero .preview-welcome > .preview-lotus-art { display: block; top: 0; right: -2%; bottom: auto; z-index: 0; width: min(58%, 680px); height: 100%; opacity: .74; }
+.preview-overview-hero .preview-debt-card::before, .preview-overview-hero .preview-debt-lotus { display: none; }

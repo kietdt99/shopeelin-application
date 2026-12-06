@@ -13,7 +13,7 @@ import { DebtSummaryCard } from './components/v020/DebtSummaryCard'
 import { DebtSummaryGrid } from './components/v020/DebtSummaryGrid'
 import { QrDialogShell, type QrDialogImageState } from './components/v020/QrDialogShell'
 import { BrandLogo } from './components/BrandLogo'
-import { SenVuonPortraitIllustration, SenVuonProductIllustration, type SenVuonProductKind } from './components/SenVuonIllustrations'
+import { SenVuonDebtIllustration, SenVuonLotusArt, SenVuonPortraitAsset, SenVuonProductImage } from './components/SenVuonIllustrations'
 import { decodeQrTransferNote, type QrTransferNoteResult } from './lib/qrTransferNote'
 import ocrWorkerAssetUrl from 'tesseract.js/dist/worker.min.js?url'
 import ocrCoreAssetUrl from 'tesseract.js-core/tesseract-core-lstm.wasm.js?url'
@@ -661,7 +661,7 @@ function AccountsPanel({ accounts }: { accounts: Profile[] }) {
     <p className="accounts-guidance">Liên kết khôi phục chỉ dùng một lần, không gửi qua email và hết hạn sau 5 phút. Hãy chia sẻ riêng cho đúng người dùng.</p>
     <section className="accounts-list" aria-label="Danh sách tài khoản">
       {accounts.length === 0 ? <p className="empty-state">Chưa có tài khoản nào.</p> : accounts.map((account) => <article className="account-row" key={account.id}>
-        <div className="account-identity"><span className={`account-avatar account-avatar--${account.role}`} aria-hidden="true">{account.full_name.trim().slice(0, 1).toLocaleUpperCase('vi')}</span><div className="account-identity-copy"><strong>{account.full_name}</strong><span>{account.email}</span></div></div>
+        <div className="account-identity"><span className={`account-avatar account-avatar--${account.role}`} aria-hidden="true"><SenVuonPortraitAsset kind={profileDefaultPortraitKind(account)} /></span><div className="account-identity-copy"><strong>{account.full_name}</strong><span>{account.email}</span></div></div>
         <div className="account-row-actions"><span className={`account-role account-role--${account.role}`}>{account.role === 'admin' ? 'Quản trị viên' : 'Người xem'}</span>{account.role === 'viewer' && <button className="secondary-button" onClick={() => setResetting(account)}>Đặt Lại Mật Khẩu</button>}</div>
       </article>)}
     </section>
@@ -882,7 +882,7 @@ function RecoveryLinkDialog({ account, onClose }: { account: Profile; onClose: (
     }
   }
 
-  return <Dialog title="Đặt Lại Mật Khẩu" onClose={onClose} className="sen-dialog recovery-dialog"><div className="form-stack"><div className="recovery-account-summary"><span className="account-avatar account-avatar--viewer" aria-hidden="true">{account.full_name.trim().slice(0, 1).toLocaleUpperCase('vi')}</span><div><span>Tài khoản người xem</span><strong>{account.full_name}</strong><small>{account.email}</small></div></div>{!link && <><p className="hint">Tạo liên kết đặt lại mật khẩu dùng một lần. Liên kết không gửi email; hãy gửi riêng cho người dùng.</p><button className="primary-button" type="button" disabled={loading} onClick={() => void createLink()}>{loading ? 'Đang tạo liên kết…' : 'Tạo Liên Kết'}</button></>}{error && <p className="form-message">{error}</p>}{link && <><label>Liên Kết Khôi Phục<input readOnly value={link} onFocus={(event) => event.currentTarget.select()} /></label><div className="recovery-link-actions"><span className={remaining === 0 ? 'expired' : 'hint'}>{remaining === 0 ? 'Liên kết đã hết hạn' : `Hết hạn sau ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`}</span><button className="primary-button compact" type="button" disabled={remaining === 0} onClick={() => void copyLink()}>{copied ? 'Đã Sao Chép' : 'Sao Chép Liên Kết'}</button></div><p className="hint">Gửi liên kết riêng cho người dùng. Liên kết chỉ dùng một lần; khi mở, người dùng sẽ đặt mật khẩu mới. Đóng cửa sổ sẽ xóa liên kết khỏi ứng dụng.</p></>}</div></Dialog>
+  return <Dialog title="Đặt Lại Mật Khẩu" onClose={onClose} className="sen-dialog recovery-dialog"><div className="form-stack"><div className="recovery-account-summary"><span className="account-avatar account-avatar--viewer" aria-hidden="true"><SenVuonPortraitAsset kind={profileDefaultPortraitKind(account)} /></span><div><span>Tài khoản người xem</span><strong>{account.full_name}</strong><small>{account.email}</small></div></div>{!link && <><p className="hint">Tạo liên kết đặt lại mật khẩu dùng một lần. Liên kết không gửi email; hãy gửi riêng cho người dùng.</p><button className="primary-button" type="button" disabled={loading} onClick={() => void createLink()}>{loading ? 'Đang tạo liên kết…' : 'Tạo Liên Kết'}</button></>}{error && <p className="form-message">{error}</p>}{link && <><label>Liên Kết Khôi Phục<input readOnly value={link} onFocus={(event) => event.currentTarget.select()} /></label><div className="recovery-link-actions"><span className={remaining === 0 ? 'expired' : 'hint'}>{remaining === 0 ? 'Liên kết đã hết hạn' : `Hết hạn sau ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`}</span><button className="primary-button compact" type="button" disabled={remaining === 0} onClick={() => void copyLink()}>{copied ? 'Đã Sao Chép' : 'Sao Chép Liên Kết'}</button></div><p className="hint">Gửi liên kết riêng cho người dùng. Liên kết chỉ dùng một lần; khi mở, người dùng sẽ đặt mật khẩu mới. Đóng cửa sổ sẽ xóa liên kết khỏi ứng dụng.</p></>}</div></Dialog>
 }
 
 function DisplayNameDialog({ profile, onClose, onSaved }: { profile: Profile; onClose: () => void; onSaved: () => Promise<void> }) {
@@ -950,6 +950,11 @@ function MobileNavigationDrawer({ profile, activeTab, isAdmin, onClose, onNaviga
   </div>
 }
 
+function profileDefaultPortraitKind(profile: Pick<Profile, 'full_name' | 'role'>) {
+  const normalizedName = profile.full_name.trim().toLocaleLowerCase('vi')
+  return profile.role === 'admin' || normalizedName === 'tester quèn' ? 'male' : 'female'
+}
+
 function SignedProfileAvatar({ profile, className }: { profile: Profile; className: string }) {
   const [avatarUrl, setAvatarUrl] = useState('')
   useEffect(() => {
@@ -962,12 +967,11 @@ function SignedProfileAvatar({ profile, className }: { profile: Profile; classNa
     return () => { active = false }
   }, [profile.avatar_path])
 
-  const normalizedName = profile.full_name.trim().toLocaleLowerCase('vi')
-  const portraitKind = profile.role === 'admin' || normalizedName === 'tester quèn' ? 'male' : 'female'
-  return <span className={`signed-profile-avatar ${className}`}>
+  const portraitKind = profileDefaultPortraitKind(profile)
+  return <span className={`signed-profile-avatar signed-profile-avatar--${portraitKind} ${className}`}>
     {avatarUrl
       ? <img className="signed-profile-avatar__image" src={avatarUrl} alt="" />
-      : <SenVuonPortraitIllustration kind={portraitKind} />}
+      : <SenVuonPortraitAsset kind={portraitKind} />}
   </span>
 }
 function ViewerAccountControl({ profile, onEdit, onSignOut }: { profile: Profile; onEdit: () => void; onSignOut: () => void }) {
@@ -990,7 +994,6 @@ function ViewerNavigation({ tab, onNavigate }: { tab: Tab; onNavigate: (tab: Tab
 
 function Overview({ outstanding, plans, installmentQrStates, installmentQrNotes, hasPaymentQr, isAdmin, onPay, onPayInstallment, onRetryPlanQr, onNavigate }: { outstanding: number; plans: InstallmentPlanWithQr[]; installmentQrStates: Record<string, InstallmentQrLoadState>; installmentQrNotes: Record<string, InstallmentQrNoteState>; hasPaymentQr: boolean; isAdmin: boolean; onPay: () => void; onPayInstallment: (planId: string) => void; onRetryPlanQr: (planId: string) => Promise<string>; onNavigate: (tab: Tab) => void }) {
   const installmentRemaining = isAdmin ? plans.reduce((total, plan) => total + plan.total_amount - plan.total_paid, 0) : 0
-  const productKinds: SenVuonProductKind[] = ['headphones', 'watch', 'tablet']
   const currentCycleLabel = billingCycleLabel(today)
   const currentCycle = { label: currentCycleLabel, ...billingCycleRange(currentCycleLabel) }
   if (!isAdmin) {
@@ -1028,7 +1031,7 @@ function Overview({ outstanding, plans, installmentQrStates, installmentQrNotes,
             title={`Còn trả góp · ${plan.name}`}
             amountLabel={formatVnd(remaining)}
             supportingText={[supportingText, transferNoteLabel, overageWarning].filter(Boolean).join(' ')}
-            icon={<SenVuonProductIllustration kind={productKinds[cardIndex % productKinds.length]} />}
+            icon={<SenVuonProductImage />}
             progress={plan.total_amount > 0 ? {
               value: Math.round((plan.total_paid / plan.total_amount) * 100),
               label: 'Đã góp',
@@ -1056,14 +1059,14 @@ function Overview({ outstanding, plans, installmentQrStates, installmentQrNotes,
   }
   return <><MobileOverviewPresentation outstanding={outstanding} plans={plans} isAdmin onNavigate={onNavigate} onPay={onPay} hasPaymentQr={hasPaymentQr} /><section className="content-stack desktop-overview">
     <OverviewHeading />
-    <section className="overview-debt-card"><div className="overview-debt-icon" aria-hidden="true"><span>S</span></div><div className="overview-debt-copy"><h2>Công nợ Shopee</h2><p>Số tiền còn phải thanh toán</p><strong>{formatVnd(outstanding)}</strong><small>Cập nhật từ các đơn chưa thanh toán</small></div><button type="button" onClick={() => onNavigate('orders')}>Quản Lý Đơn Hàng <ChevronRight size={18} /></button></section>
+    <section className="overview-debt-card"><SenVuonDebtIllustration className="overview-debt-illustration" /><div className="overview-debt-icon" aria-hidden="true"><span>S</span></div><div className="overview-debt-copy"><h2>Công nợ Shopee</h2><p>Số tiền còn phải thanh toán</p><strong>{formatVnd(outstanding)}</strong><small>Cập nhật từ các đơn chưa thanh toán</small></div><button type="button" onClick={() => onNavigate('orders')}>Quản Lý Đơn Hàng <ChevronRight size={18} /></button></section>
     <div className="overview-installments-heading"><h2>Tiến độ trả góp</h2><button type="button" onClick={() => onNavigate('installments')}>Xem tất cả <ChevronRight size={18} /></button></div>
     <section className="overview-installment-grid" aria-label="Tiến độ trả góp">
       {plans.filter((plan) => plan.total_amount > plan.total_paid).map((plan, index) => {
         const remaining = Math.max(0, plan.total_amount - plan.total_paid)
         const progress = plan.total_amount > 0 ? Math.min(100, Math.round((plan.total_paid / plan.total_amount) * 100)) : 0
         return <article className="overview-installment-card" key={plan.id}>
-          <div className={`overview-product-art overview-product-art-${index % 3}`} aria-hidden="true"><CreditCard size={32} /></div>
+          <div className={`overview-product-art overview-product-art-${index % 3}`}><SenVuonProductImage /></div>
           <div className="overview-installment-copy"><div className="overview-installment-heading"><h3>{plan.name}</h3><span>Đang trả góp</span></div>
             <p>Tổng góp {formatVnd(plan.total_amount)}</p>
             <div className="overview-installment-progress"><div role="progressbar" aria-label={`Đã góp ${plan.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><span style={{ width: `${progress}%` }} /></div><strong>{progress}%</strong></div>
@@ -1087,14 +1090,14 @@ function MobileOverviewPresentation({ outstanding, plans, isAdmin, onNavigate, o
   const activePlans = plans.filter((plan) => plan.total_amount > plan.total_paid)
   return <section className="mobile-overview-presentation">
     <header className="mobile-overview-heading"><h1>Tổng quan tài chính</h1><p>Theo dõi công nợ Shopee &amp; trả góp của bạn</p><LotusWatermark /></header>
-    <article className="mobile-shopee-debt-card"><div className="mobile-debt-card-top"><span className="mobile-shopee-bag" aria-hidden="true">S</span><div><strong>Công nợ Shopee</strong><small>Số tiền còn phải thanh toán</small></div><button type="button" aria-label="Mở Quản Lý Đơn Hàng" onClick={() => onNavigate('orders')}><ChevronRight size={22} /></button></div><strong className="mobile-debt-amount">{formatVnd(outstanding)}</strong>{isAdmin ? <button type="button" className="mobile-card-action" onClick={() => onNavigate('orders')}>Quản Lý Đơn Hàng <ChevronRight size={17} /></button> : <button type="button" className="mobile-card-action" disabled={outstanding <= 0 || !hasPaymentQr} onClick={onPay}><QrCode size={17} /> Thanh Toán</button>}</article>
+    <article className="mobile-shopee-debt-card"><SenVuonDebtIllustration className="mobile-debt-illustration" /><div className="mobile-debt-card-top"><span className="mobile-shopee-bag" aria-hidden="true">S</span><div><strong>Công nợ Shopee</strong><small>Số tiền còn phải thanh toán</small></div><button type="button" aria-label="Mở Quản Lý Đơn Hàng" onClick={() => onNavigate('orders')}><ChevronRight size={22} /></button></div><strong className="mobile-debt-amount">{formatVnd(outstanding)}</strong>{!isAdmin && <button type="button" className="mobile-card-action" disabled={outstanding <= 0 || !hasPaymentQr} onClick={onPay}><QrCode size={17} /> Thanh Toán</button>}</article>
     <div className="mobile-section-heading"><div><h2>Tiến độ trả góp</h2><p>{activePlans.length} khoản đang theo dõi</p></div><button type="button" onClick={() => onNavigate('installments')}>Xem tất cả <ChevronRight size={18} /></button></div>
-    {activePlans.length ? <div className="mobile-installment-cards">{activePlans.map((plan, index) => <article className="mobile-installment-card" key={plan.id}><div className={`mobile-product-art mobile-product-art-${index % 3}`} aria-hidden="true"><CreditCard size={34} /></div><div className="mobile-installment-copy"><div className="mobile-installment-title"><h3>{plan.name}</h3><span>Đang trả góp</span></div><p>{formatVnd(plan.total_amount)} <i>·</i> Còn lại {formatVnd(Math.max(0, plan.total_amount - plan.total_paid))}</p><div className="mobile-installment-progress"><div className="mobile-progress-track" role="progressbar" aria-label={`Đã góp ${plan.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={plan.total_amount > 0 ? Math.min(100, Math.round(plan.total_paid / plan.total_amount * 100)) : 0}><span style={{ width: `${plan.total_amount > 0 ? Math.min(100, Math.round(plan.total_paid / plan.total_amount * 100)) : 0}%` }} /></div><strong>{plan.total_amount > 0 ? `${Math.min(100, Math.round(plan.total_paid / plan.total_amount * 100))}%` : '0%'}</strong></div><small>Đã trả: {formatVnd(plan.total_paid)} <span>Còn lại: {formatVnd(Math.max(0, plan.total_amount - plan.total_paid))}</span></small></div></article>)}</div> : <div className="mobile-no-installments">Chưa có khoản trả góp đang theo dõi.</div>}
+    {activePlans.length ? <div className="mobile-installment-cards">{activePlans.map((plan, index) => <article className="mobile-installment-card" key={plan.id}><div className={`mobile-product-art mobile-product-art-${index % 3}`}><SenVuonProductImage /></div><div className="mobile-installment-copy"><div className="mobile-installment-title"><h3>{plan.name}</h3><span>Đang trả góp</span></div><p>{formatVnd(plan.total_amount)} <i>·</i> Còn lại {formatVnd(Math.max(0, plan.total_amount - plan.total_paid))}</p><div className="mobile-installment-progress"><div className="mobile-progress-track" role="progressbar" aria-label={`Đã góp ${plan.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={plan.total_amount > 0 ? Math.min(100, Math.round(plan.total_paid / plan.total_amount * 100)) : 0}><span style={{ width: `${plan.total_amount > 0 ? Math.min(100, Math.round(plan.total_paid / plan.total_amount * 100)) : 0}%` }} /></div><strong>{plan.total_amount > 0 ? `${Math.min(100, Math.round(plan.total_paid / plan.total_amount * 100))}%` : '0%'}</strong></div><small>Đã trả: {formatVnd(plan.total_paid)} <span>Còn lại: {formatVnd(Math.max(0, plan.total_amount - plan.total_paid))}</span></small></div></article>)}</div> : <div className="mobile-no-installments">Chưa có khoản trả góp đang theo dõi.</div>}
     <section className="mobile-cycle-card"><div><span>Kỳ hiện tại</span><h2>{cycleDisplay(currentCycle)}</h2><p>Thông tin chi tiết được giữ riêng theo từng mục.</p></div><button type="button" onClick={() => onNavigate('orders')}><Package size={18} /> {isAdmin ? 'Quản Lý Đơn Hàng' : 'Đơn Hàng'}</button><button type="button" onClick={() => onNavigate('installments')}><CreditCard size={18} /> {isAdmin ? 'Quản Lý Trả Góp' : 'Trả Góp'}</button></section>
   </section>
 }
 
-function LotusWatermark() { return <svg className="mobile-lotus-watermark" viewBox="0 0 160 120" aria-hidden="true"><path d="M80 102C48 90 38 65 53 38c18 11 27 28 27 48 0-30 11-51 31-68 13 30 6 64-31 84Z" fill="currentColor" opacity=".55"/><path d="M80 98C58 74 66 47 80 24c14 24 21 50 0 74ZM73 104c-20-16-36-18-54-13 12 19 32 24 54 13Zm15 0c20-16 36-18 54-13-12 19-32 24-54 13Z" fill="#80c7a3" opacity=".75"/></svg> }
+function LotusWatermark() { return <SenVuonLotusArt className="mobile-lotus-watermark" /> }
 
 function OrderSortIcon({ active, direction }: { active: boolean; direction: OrderSortDirection }) {
   if (!active) return <ArrowUpDown size={14} aria-hidden="true" />
@@ -1157,7 +1160,7 @@ function OrderItemThumbnail({ name, imageUrl }: { name: string; imageUrl?: strin
 
   return <span className="order-item-thumbnail">
     {safeUrl && <img src={safeUrl} alt={`Ảnh sản phẩm: ${name}`} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={showOrderItemImageFallback} />}
-    <span className="order-item-thumbnail-placeholder" aria-hidden="true" hidden={Boolean(safeUrl)} />
+    <span className="order-item-thumbnail-placeholder" aria-hidden="true" hidden={Boolean(safeUrl)}><SenVuonProductImage /></span>
   </span>
 }
 

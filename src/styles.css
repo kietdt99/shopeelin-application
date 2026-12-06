@@ -366,7 +366,6 @@ select { border: 1px solid #d6d3d1; border-radius: 11px; padding: 12px; backgrou
   .orders-table .order-row, .order-tools, .order-entry-dialog.dialog { transition: none; }
 }
 /* Local Sen Vườn product and profile artwork. */
-.sen-vuon-product-art { display: block; width: 100%; height: 100%; overflow: visible; }
 .app-shell-viewer .v020-debt-card--installment .v020-debt-card__icon { width: clamp(88px, 11vw, 118px); height: 88px; flex-basis: clamp(88px, 11vw, 118px); padding: 5px; border-color: #f0c4d6; border-radius: 17px; background: linear-gradient(145deg, #fff7fa, #f9dfeb); }
 .signed-profile-avatar { display: block; flex: none; overflow: hidden; border-radius: 50%; background: #f3f9f5; }
 .signed-profile-avatar__image, .signed-profile-avatar > .sen-vuon-portrait-art { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -1420,6 +1419,16 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .mobile-overview-heading p { max-width: 86%; }
 .mobile-cycle-card { border-left-color: var(--lotus-green); }
 
+/* Shared soft Sen Vườn artwork used across the real app and its local visual preview. */
+.sen-vuon-debt-illustration { position: absolute; z-index: 0; right: -3%; bottom: 0; display: block; width: auto; height: 100%; max-width: none; object-fit: contain; object-position: right bottom; pointer-events: none; }
+.overview-debt-card > .overview-debt-illustration { opacity: .88; }
+.overview-debt-icon, .overview-debt-copy, .overview-debt-card > button { position: relative; z-index: 1; }
+.sen-vuon-product-image { display: block; width: 100%; height: 100%; object-fit: contain; }
+.overview-product-art > .sen-vuon-product-image { border-radius: inherit; }
+.mobile-shopee-debt-card > .mobile-debt-illustration { right: -23%; opacity: .82; }
+.mobile-debt-card-top, .mobile-debt-amount, .mobile-card-action { position: relative; z-index: 1; }
+.mobile-product-art > .sen-vuon-product-image { border-radius: inherit; }
+
 @media (max-width: 900px) and (min-width: 761px) {
   .app-shell { display: grid; width: min(100%,1780px); grid-template-columns: 210px minmax(0,1fr); gap: 16px; padding: 16px; }
   .sidebar { position: sticky; top: 16px; display: grid; height: calc(100vh - 32px); min-height: 500px; grid-template-rows: auto minmax(0,1fr) auto; margin: 0; padding: 18px 12px; }
@@ -1590,3 +1599,47 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
     transition: none;
   }
 }
+
+/* Match the approved illustrated Sen Vườn treatment in desktop and mobile views. */
+.overview-debt-card { background: radial-gradient(ellipse at 88% 100%,rgba(120,209,165,.22),transparent 45%),linear-gradient(110deg,#fff 0%,#f7fcf9 58%,#e5f7ed 100%); }
+@media (max-width: 760px) {
+  .mobile-shopee-debt-card { background: linear-gradient(110deg,#fff 0%,#f9fcfa 55%,#e7f7ee 100%); }
+}
+.app-shell-viewer .v020-debt-card--installment .v020-debt-card__icon > .sen-vuon-product-image { display: block; width: 100%; height: 100%; border-radius: 13px; }
+.overview-page-heading .mobile-lotus-watermark { position: absolute; z-index: 0; top: -24px; right: 0; width: min(38%, 270px); height: 130px; opacity: .72; }
+.overview-debt-card > button { position: absolute; top: 20px; right: 34%; width: 44px; min-height: 44px; padding: 0; border-radius: 50%; color: var(--lotus-forest); background: #e5f7ed; font-size: 0; box-shadow: none; }
+.overview-debt-card > button:hover { color: #fff; background: var(--lotus-green); }
+@media (max-width: 760px) {
+  .mobile-overview-heading .mobile-lotus-watermark { top: 0; right: 0; width: min(52%, 190px); height: 86px; opacity: .68; }
+}
+
+/* Keep illustrated objects inside their card art wells and preserve the compact mobile composition. */
+.overview-product-art, .mobile-product-art { position: relative; overflow: hidden; }
+.overview-product-art > .sen-vuon-product-image, .mobile-product-art > .sen-vuon-product-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 6px;
+  object-fit: contain;
+}
+.mobile-shopee-debt-card > .mobile-debt-illustration {
+  right: -2%;
+  width: 36%;
+  height: auto;
+  max-height: 100%;
+  opacity: .52;
+}
+
+/* Keep product and profile imagery consistent with the Sen Vườn illustration set. */
+.order-item-thumbnail { border-color: #dcebe2; border-radius: 11px; background: linear-gradient(145deg,#fff8fb,#eff8f3); }
+.order-item-thumbnail img { padding: 4px; object-fit: contain; }
+.order-item-thumbnail-placeholder { display: grid; width: 100%; height: 100%; place-items: center; overflow: hidden; border: 0; border-radius: inherit; background: linear-gradient(145deg,#fff6fa,#e8f6ed); }
+.order-item-thumbnail-placeholder[hidden] { display: none; }
+.order-item-thumbnail-placeholder > .sen-vuon-product-image { display: block; width: 100%; height: 100%; padding: 3px; object-fit: contain; }
+.sen-vuon-portrait-asset { display: block; width: 100%; height: 100%; object-fit: contain; }
+.signed-profile-avatar__image, .signed-profile-avatar > .sen-vuon-portrait-asset { display: block; width: 100%; height: 100%; object-fit: contain; }
+.signed-profile-avatar--female { background: #fff3f7; }
+.signed-profile-avatar--male { background: #edf7f0; }
+.account-avatar { overflow: hidden; border-radius: 50%; padding: 0; }
+.account-avatar > .sen-vuon-portrait-asset { display: block; width: 100%; height: 100%; object-fit: contain; }

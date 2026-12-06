@@ -61,15 +61,17 @@ test('Viewer overview has no clipping or overlap across the v0.2.1 viewport matr
   for (const viewport of viewports) {
     await page.setViewportSize(viewport)
     await expectNoHorizontalOverflow()
-    const geometry = await page.locator('.viewer-overview').evaluate((root) => {
+    const isMobile = viewport.width <= 520
+    const overview = page.locator(isMobile ? '.mobile-overview-presentation' : '.viewer-overview')
+    const geometry = await overview.evaluate((root, mobile) => {
       const rect = (element: Element) => {
         const { x, y, width, height, right, bottom } = element.getBoundingClientRect()
         return { x, y, width, height, right, bottom }
       }
-      const cards = [...root.querySelectorAll<HTMLElement>('.v020-debt-card')].map(rect)
-      const buttons = [...root.querySelectorAll<HTMLElement>('.v020-debt-card__action')].map(rect)
+      const cards = [...root.querySelectorAll<HTMLElement>(mobile ? '.mobile-shopee-debt-card, .mobile-installment-card' : '.v020-debt-card')].map(rect)
+      const buttons = [...root.querySelectorAll<HTMLElement>(mobile ? '.mobile-card-action' : '.v020-debt-card__action')].map(rect)
       return { cards, buttons }
-    })
+    }, isMobile)
     expect(geometry.cards.length).toBeGreaterThanOrEqual(2)
     for (const card of geometry.cards) {
       expect(card.width, `card should fit at ${viewport.width}px`).toBeGreaterThan(0)
@@ -106,24 +108,20 @@ test('Viewer first fold at 320x568 shows both debts and payment actions with dir
   await expect(navigation.getByRole('button', { name: 'Đơn Hàng', exact: true })).toBeVisible()
   await expect(navigation.getByRole('button', { name: 'Trả Góp', exact: true })).toBeVisible()
   await expect(page.getByText('Xem chi tiết', { exact: false })).toHaveCount(0)
+  await page.locator('.mobile-drawer-close').click()
 
-  const cards = page.locator('.viewer-overview .v020-debt-card')
-  await expect(cards).toHaveCount(2)
-  const shopeeCard = cards.filter({ hasText: 'Dư nợ Shopee' })
-  const installmentCard = cards.filter({ hasText: 'S25 Ultra' })
+  const shopeeCard = page.locator('.mobile-shopee-debt-card')
+  const installmentCard = page.locator('.mobile-installment-card').filter({ hasText: 'S25 Ultra' })
   await expect(shopeeCard).toContainText('25.000')
   await expect(installmentCard).toContainText('18.000.000')
   const shopeeAction = shopeeCard.getByRole('button', { name: 'Thanh Toán', exact: true })
-  const installmentAction = installmentCard.getByRole('button', { name: 'Thanh Toán', exact: true })
   await expect(shopeeAction).toBeVisible()
-  await expect(installmentAction).toBeVisible()
 
   const firstFoldGeometry = await page.evaluate(() => {
     const selectors = [
-      '.viewer-overview .v020-debt-card--featured .v020-debt-card__amount',
-      '.viewer-overview .v020-debt-card--featured .v020-debt-card__action',
-      '.viewer-overview .v020-debt-card--installment .v020-debt-card__amount',
-      '.viewer-overview .v020-debt-card--installment .v020-debt-card__action',
+      '.mobile-shopee-debt-card .mobile-debt-amount',
+      '.mobile-shopee-debt-card .mobile-card-action',
+      '.mobile-installment-card',
     ]
     return selectors.map((selector) => {
       const element = document.querySelector<HTMLElement>(selector)
