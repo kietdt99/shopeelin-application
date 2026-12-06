@@ -764,7 +764,7 @@ export async function signIn(page: Page, role: TestRole) {
     await page.getByRole('textbox', { name: 'Mật Khẩu' }).fill('test-password')
     await page.getByRole('button', { name: 'Đăng nhập' }).click()
   }
-  await expect(page.getByRole('button', { name: /^ShopeeLin/ }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: /^ShopeeLin/ }).filter({ visible: true }).first()).toBeVisible()
   const navigation = await openAppNavigation(page)
   await expect(navigation.getByRole('button', { name: 'Tổng Quan', exact: true })).toBeVisible()
   if (await page.getByRole('dialog', { name: 'Menu ShopeeLin' }).isVisible()) {

@@ -335,7 +335,7 @@ test('Admin overview and installment controls remain available after Viewer refr
   await mockSupabase(page, 'admin', { installmentSummary: plans })
   await signIn(page, 'admin')
   await expect(page.locator('.v020-debt-card')).toHaveCount(0)
-  await expect(page.getByText('Công nợ Shopee', { exact: true }).filter({ visible: true }).first()).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Tổng quan tài chính', exact: true })).toBeVisible()
   await navigateToAppTab(page, 'installments')
   await expect(page.getByRole('button', { name: 'Tạo Khoản Trả Góp' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Ghi Nhận Lần Góp' }).first()).toBeVisible()

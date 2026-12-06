@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { test, expect, mockSupabase, signIn, navigateToAppTab } from './fixtures'
+import { test, expect, mockSupabase, signIn, navigateToAppTab, openAppNavigation } from './fixtures'
 import type { Page } from '@playwright/test'
 
 type AccessibilityFinding = { surface: string; id: string; impact: string | undefined; help: string; targets: string[]; failureSummaries: string[] }
@@ -51,9 +51,17 @@ test('Login and authenticated application surfaces pass automated accessibility 
   await expect(page.getByRole('heading', { name: 'Quản Lý Tài Khoản' })).toBeVisible()
   findings.push(...await collectAccessibilityViolations(page, 'Admin account management'))
 
-  await page.getByRole('button', { name: 'Hồ Sơ' }).click()
-  await expect(page.getByRole('dialog', { name: 'Hồ Sơ' })).toBeVisible()
-  findings.push(...await collectAccessibilityViolations(page, 'Profile dialog'))
+  const profileButton = page.getByRole('button', { name: 'Hồ Sơ', exact: true }).filter({ visible: true }).first()
+  if (await profileButton.isVisible()) {
+    await profileButton.click()
+    await expect(page.getByRole('dialog', { name: 'Hồ Sơ' })).toBeVisible()
+    findings.push(...await collectAccessibilityViolations(page, 'Profile dialog'))
+  } else {
+    await openAppNavigation(page)
+    await expect(page.getByRole('dialog', { name: 'Menu ShopeeLin' })).toBeVisible()
+    findings.push(...await collectAccessibilityViolations(page, 'Viewer/Admin mobile navigation drawer'))
+    await page.getByRole('dialog', { name: 'Menu ShopeeLin' }).getByRole('button', { name: 'Đóng menu' }).click()
+  }
   expect(findings.map(({ surface, id, impact, help, targets, failureSummaries }) => `${surface}: ${id} (${impact}) — ${help}; selector ${targets.join(', ')}; ${failureSummaries.join(' | ')}`), 'WCAG 2.1 A/AA violations by UI surface').toEqual([])
 })
 
