@@ -1,5 +1,13 @@
 # Implementation plan
 
+## v0.2.1 release pipeline — current status
+
+- [x] Create `release/production` from the deployed baseline `release/v0.2.0` commit `7b4dc562cc362a59e39c5fc5b51ed79f0a087205`. GitHub protection requires PRs and conversation resolution, enforces the rule for admins, and blocks force-push and deletion.
+- [ ] Merge the release-process documentation and workflow changes through a PR to `main`.
+- [ ] After the customer has reviewed the non-production candidate and authorized the production cutover, have the customer set Vercel's Production Branch to `release/production`. Do not switch it or deploy Production before that authorization.
+- [ ] For v0.2.1, require full `build-and-e2e` on every personal-branch-to-`main` PR. Do not run full E2E when creating `release/v0.2.1` or promoting it to `release/production`; those steps must preserve the tested `main` tree unchanged.
+- [ ] After Vercel Production is configured, revisit the previously requested test-impact-selection optimization without weakening the currently required full E2E check for PRs into `main`.
+
 ## v0.1.4 planned
 
 - [ ] Add a scheduled nightly GitHub Actions run for the full Playwright suite on Chrome and Edge. Keep PR/push checks unchanged, do not deploy from the scheduled workflow, and retain failure traces/artifacts for QA triage. Decide whether to run the mocked browser suite only or include the local API/RLS job after verifying runner support and CI cost.
