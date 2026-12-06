@@ -1,18 +1,39 @@
 -- Read-only ACL check for app-owned public functions.
 -- Run with: supabase db query --remote=<project-ref> --read-only --file supabase/verification/function_execute_acl.sql
--- Expected result: zero rows. Any returned row is a missing/unexpected function
--- or an EXECUTE grant that differs from the intended anon/authenticated matrix.
+-- Expected result: zero rows. Update this allowlist when an app function is added.
 with expected(signature, authenticated_allowed) as (
   values
     ('cancel_order(uuid,bigint,text)', true),
     ('close_billing_cycle(uuid)', true),
+    ('create_order_with_snapshot(date,text,bigint,boolean,uuid,text,jsonb)', true),
+    ('get_report_email_snapshot_for_admin()', true),
+    ('get_report_email_snapshot()', false),
+    ('guard_allocated_order_financial_fields()', false),
+    ('guard_billing_cycle_date_update()', false),
+    ('guard_installment_payment_insert()', false),
     ('handle_new_user()', false),
     ('is_admin()', true),
+    ('is_valid_order_item_snapshot(jsonb)', true),
+    ('normalize_shopee_order_url()', false),
     ('record_full_order_payment(uuid[],date,text)', false),
+    ('record_installment_payment(uuid,date,bigint,text)', true),
     ('record_order_payment(uuid[],bigint,date,text)', true),
+    ('reject_app_hard_delete()', false),
     ('reject_closed_cycle_order_write()', false),
+    ('reject_installment_payment_update()', false),
     ('reopen_billing_cycle(uuid)', true),
-    ('update_my_display_name(text)', true)
+    ('restore_deleted_order(uuid)', true),
+    ('serialize_order_write()', false),
+    ('shopee_order_id_from_url(text)', true),
+    ('soft_delete_order(uuid)', true),
+    ('update_installment_payment_settings(text)', true),
+    ('update_installment_plan_qr(uuid,text)', true),
+    ('update_my_display_name(text)', true),
+    ('update_my_profile(text,text)', true),
+    ('update_order_for_delivery(uuid,date,text,bigint,text,text)', true),
+    ('update_order(uuid,date,text,bigint,uuid,text,text)', false),
+    ('update_payment_settings(text,text)', true),
+    ('validate_order_cycle_and_description()', false)
 ), actual as (
   select p.oid::regprocedure::text as signature,
     has_function_privilege('anon', p.oid, 'EXECUTE') as anon_allowed,
