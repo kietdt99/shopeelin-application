@@ -2035,38 +2035,59 @@ function InstallmentsPanel({ plans, installmentQrStates, installmentQrNotes, isA
     await onUpdated()
   }
 
-  return <section className="content-stack">
-    <div className="page-heading">
-      <div><p className="eyebrow">Khoản riêng</p><h2>Trả Góp</h2></div>
-      {isAdmin && <button className="primary-button compact" type="button" onClick={() => setShowCreate(true)}><Plus size={18} aria-hidden="true" />Tạo Khoản Trả Góp</button>}
+  const remainingTotal = plans.reduce((sum, plan) => sum + Math.max(0, plan.total_amount - plan.total_paid), 0)
+  const activePlans = plans.filter((plan) => plan.total_amount > plan.total_paid)
+
+  return <section className={`content-stack installments-page${isAdmin ? ' installments-page-admin' : ' installments-page-viewer'}`}>
+    <div className="page-heading installments-page-heading">
+      <div><p className="eyebrow">{isAdmin ? 'Tài chính' : 'Khoản riêng'}</p><h2>{isAdmin ? 'Quản Lý Trả Góp' : 'Trả Góp'}</h2><p className="installments-page-intro">{isAdmin ? 'Theo dõi tiến độ và ghi nhận từng lần góp.' : 'Theo dõi số còn lại, lịch sử và mã QR theo từng khoản.'}</p></div>
+      {isAdmin && <button className="primary-button compact" type="button" onClick={() => { setFormError(''); setShowCreate(true) }}><Plus size={18} aria-hidden="true" />Tạo Khoản Trả Góp</button>}
     </div>
-    <section className={`list-card${isAdmin ? '' : ' viewer-installments-list'}`}>
-      {plans.length === 0 ? <p className="empty-state">Chưa có khoản trả góp.</p> : plans.map((plan) => {
+    <section className="installments-summary" aria-label="Tóm tắt các khoản trả góp">
+      <div className="installments-summary-icon" aria-hidden="true"><CreditCard size={23} /></div>
+      <div><span>Còn phải góp</span><strong>{formatVnd(remainingTotal)}</strong></div>
+      <div className="installments-summary-count"><span>Khoản đang góp</span><strong>{activePlans.length}</strong></div>
+    </section>
+    <section className={`installments-plan-grid${isAdmin ? '' : ' viewer-installments-list'}`}>
+      {plans.length === 0 ? <div className="installments-empty"><div className="installments-empty-icon" aria-hidden="true"><CreditCard size={24} /></div><strong>Chưa có khoản trả góp</strong><p>{isAdmin ? 'Tạo khoản mới để bắt đầu theo dõi số tiền đã góp và còn lại.' : 'Các khoản trả góp sẽ xuất hiện ở đây khi được thiết lập.'}</p>{isAdmin && <button className="primary-button compact" type="button" onClick={() => { setFormError(''); setShowCreate(true) }}><Plus size={17} aria-hidden="true" />Tạo Khoản Trả Góp</button>}</div> : plans.map((plan) => {
         const remaining = Math.max(0, plan.total_amount - plan.total_paid)
         const qrState = installmentQrStates[plan.id] ?? { status: plan.payment_qr_image_path ? 'error' : 'missing', url: '' }
         const transferNote = plan.payment_qr_image_path ? qrTransferNoteLabel(installmentQrNotes[plan.id]) : ''
         const progress = plan.total_amount > 0 ? Math.min(100, Math.round((plan.total_paid / plan.total_amount) * 100)) : 0
         const planPayments = payments.filter((payment) => payment.plan_id === plan.id)
-        return <article className="installment-block" key={plan.id}>
-          <div className="installment-row">
-            <div><strong>{plan.name}</strong><span>Đã góp {formatVnd(plan.total_paid)} / {formatVnd(plan.total_amount)}</span><div className="progress"><i style={{ width: `${progress}%` }} /></div></div>
-            <strong>{formatVnd(remaining)}<small>còn lại</small></strong>
+        const completed = remaining === 0
+        return <article className={`installment-plan-card${completed ? ' is-complete' : ''}`} key={plan.id}>
+          <div className="installment-plan-card-heading">
+            <div className="installment-plan-art" aria-hidden="true"><CreditCard size={27} /></div>
+            <div className="installment-plan-title"><h3>{plan.name}</h3><span className={`installment-plan-status${completed ? ' is-complete' : ''}`}>{completed ? 'Đã góp đủ' : 'Đang trả góp'}</span></div>
           </div>
-          {!isAdmin && remaining > 0 && plan.payment_qr_image_path ? <>{transferNote && <p className="hint installment-qr-transfer-note" role="note">{transferNote}</p>}<button className="primary-button compact" type="button" disabled={qrState.status === 'loading'} onClick={() => {
+          <div className="installment-plan-remaining"><span>{completed ? 'Đã hoàn tất khoản góp' : 'Còn phải góp'}</span><strong>{formatVnd(remaining)}</strong></div>
+          <div className="installment-plan-progress-copy"><span>Tiến độ góp</span><strong>{formatVnd(plan.total_paid)} <i>/</i> {formatVnd(plan.total_amount)}</strong></div>
+          <div className="installment-plan-progress" role="progressbar" aria-label={`Tiến độ góp ${plan.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><span style={{ width: `${progress}%` }} /></div>
+          <div className="installment-plan-progress-caption"><span>Đã góp {progress}%</span><span>Tổng {formatVnd(plan.total_amount)}</span></div>
+          {!isAdmin && remaining > 0 && plan.payment_qr_image_path ? <div className="installment-plan-payment">
+            {transferNote && <p className="hint installment-qr-transfer-note" role="note"><span>Nội dung chuyển khoản</span><strong>{transferNote}</strong></p>}
+            <button className="primary-button compact" type="button" disabled={qrState.status === 'loading'} onClick={() => {
             if (qrState.status === 'error') {
               void onRefreshPlanQr(plan.id).finally(() => setShowPayment(plan.id))
               return
             }
             setShowPayment(plan.id)
-          }}><QrCode size={17} aria-hidden="true" />{qrState.status === 'error' ? 'Thử tải lại QR' : 'Thanh Toán'} · QR {formatVnd(installmentTransferAmount)}</button>{qrState.status === 'error' && <p className="hint" role="status">QR đã được thiết lập nhưng hiện chưa tải được.</p>}{installmentQrOverageWarning(remaining) && <p className="hint installment-qr-overage-warning">{installmentQrOverageWarning(remaining)}</p>}</> : !isAdmin ? <p className="hint">{remaining === 0 ? 'Đã góp đủ.' : 'Admin chưa thiết lập QR cho khoản này.'}</p> : null}
-          {isAdmin && <button className="secondary-button" type="button" onClick={() => { setShowPayment(plan.id); setFormError('') }}>Ghi Nhận Lần Góp</button>}
-          <div className="payment-history">{planPayments.map((payment) => <div key={payment.id}><span>{formatDate(payment.paid_at)} · {payment.note || 'Đã góp'}</span><strong>{formatVnd(payment.amount)}</strong></div>)}</div>
+            }}><QrCode size={17} aria-hidden="true" />{qrState.status === 'error' ? 'Thử tải lại QR' : 'Thanh Toán'} · QR {formatVnd(installmentTransferAmount)}</button>
+            {qrState.status === 'error' && <p className="hint installment-qr-state" role="status">QR đã được thiết lập nhưng hiện chưa tải được.</p>}
+            {installmentQrOverageWarning(remaining) && <p className="hint installment-qr-overage-warning">{installmentQrOverageWarning(remaining)}</p>}
+          </div> : !isAdmin && remaining > 0 ? <p className="installment-qr-unavailable" role="status">Admin chưa thiết lập QR cho khoản này.</p> : null}
+          {isAdmin && <button className="secondary-button installment-record-payment" type="button" disabled={completed} onClick={() => { setShowPayment(plan.id); setFormError('') }}>{completed ? 'Đã góp đủ' : 'Ghi Nhận Lần Góp'}</button>}
+          <details className="installment-payment-history">
+            <summary>Lịch sử góp <span>{planPayments.length} lần</span></summary>
+            {planPayments.length ? <div className="payment-history">{planPayments.map((payment) => <div key={payment.id}><span>{formatDate(payment.paid_at)} · {payment.note || 'Đã góp'}</span><strong>{formatVnd(payment.amount)}</strong></div>)}</div> : <p className="installment-no-payment-history">Chưa ghi nhận lần góp nào.</p>}
+          </details>
         </article>
       })}
     </section>
     {showCreate && <Dialog title="Tạo Khoản Trả Góp" onClose={() => { setShowCreate(false); setFormError('') }}><form className="form-stack" onSubmit={addPlan}><label>Tên Khoản<input required name="name" /></label><label>Tổng Tiền (VND)<input required name="amount" inputMode="numeric" /></label>{formError && <p className="form-message" role="alert">{formError}</p>}<button className="primary-button">Tạo Khoản Trả Góp</button></form></Dialog>}
     {showPayment && isAdmin && <Dialog title="Ghi Nhận Lần Góp" onClose={() => { setShowPayment(null); setFormError('') }}><form className="form-stack" onSubmit={addPayment}><label>Ngày Góp<input required type="date" name="paid_at" defaultValue={today} /></label><label>Số Tiền (VND)<input required name="amount" inputMode="numeric" /></label><label>Ghi Chú<input name="note" /></label>{formError && <p className="form-message" role="alert">{formError}</p>}<button className="primary-button">Lưu Lần Góp</button></form></Dialog>}
-    {showPayment && !isAdmin && <InstallmentQrDialog plan={plans.find((plan) => plan.id === showPayment) ?? null} imageUrl={installmentQrStates[showPayment]?.url ?? ''} transferNote={installmentQrNotes[showPayment]} onRefreshImage={() => onRefreshPlanQr(showPayment)} onClose={() => setShowPayment(null)} />}
+    {showPayment && !isAdmin && <div className="installment-qr-dialog-theme"><InstallmentQrDialog plan={plans.find((plan) => plan.id === showPayment) ?? null} imageUrl={installmentQrStates[showPayment]?.url ?? ''} transferNote={installmentQrNotes[showPayment]} onRefreshImage={() => onRefreshPlanQr(showPayment)} onClose={() => setShowPayment(null)} /></div>}
   </section>
 }
 
@@ -2172,14 +2193,15 @@ function InstallmentQrSettings({ plan, qrState, transferNote, onRefreshImage, on
   }
 
   return <form className="installment-qr-settings" onSubmit={saveQr}>
+    <p className="installment-qr-settings-intro">Mỗi ảnh QR được lưu riêng cho khoản <strong>{plan.name}</strong>. QR hiện tại chỉ được thay sau khi ảnh mới đọc được nội dung chuyển khoản và lưu thành công.</p>
     <div className="installment-qr-preview-wrap">
-      {(previewUrl || qrState.url) ? <img className="payment-settings-preview" src={previewUrl || qrState.url} alt={`Xem trước QR ${plan.name}`} /> : plan.payment_qr_image_path ? <div><p className="hint" role="status">QR đã được cấu hình nhưng chưa tải được ảnh xem trước.</p><button className="secondary-button" type="button" disabled={qrState.status === 'loading'} onClick={() => void onRefreshImage()}>{qrState.status === 'loading' ? 'Đang tải…' : 'Thử tải lại ảnh'}</button></div> : <p className="hint">Chưa có QR cho khoản này.</p>}
+      {(previewUrl || qrState.url) ? <img className="payment-settings-preview" src={previewUrl || qrState.url} alt={`Xem trước QR ${plan.name}`} /> : plan.payment_qr_image_path ? <div className="installment-qr-preview-error"><p className="hint" role="status">QR đã được cấu hình nhưng hiện chưa tải được ảnh xem trước.</p><button className="secondary-button" type="button" disabled={qrState.status === 'loading'} onClick={() => void onRefreshImage()}>{qrState.status === 'loading' ? 'Đang tải…' : 'Thử tải lại ảnh'}</button></div> : <div className="installment-qr-placeholder"><QrCode size={25} aria-hidden="true" /><span>Chưa có QR cho khoản này</span></div>}
       {selectedQrNote?.status === 'found' ? <p className="installment-qr-transfer-note" role="note"><span>Nội dung chuyển khoản (đọc từ QR)</span><strong>{selectedQrNote.note}</strong></p> : plan.payment_qr_image_path ? <p className="installment-qr-transfer-note" role="note"><span>Nội dung chuyển khoản</span><strong>{qrTransferNoteLabel(transferNote)}</strong></p> : null}
       {previewUrl && <p className="hint">Ảnh xem trước chưa được áp dụng; QR hiện tại chỉ đổi sau khi lưu thành công.</p>}
       <div className="installment-transfer-details" aria-label="Số tiền được cài sẵn trong QR, chỉ xem"><div><span>Số tiền theo QR</span><strong>{formatVnd(installmentTransferAmount)}</strong></div></div>
     </div>
-    <label className="payment-image-label">Ảnh QR cho {plan.name}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={saving} onChange={(event) => void selectImage(event.target.files?.[0])} /></label>
-    <button className="secondary-button" type="submit" disabled={saving || !imageFile || selectedQrNote?.status !== 'found'}>{saving ? 'Đang Lưu…' : 'Lưu QR Cho Khoản Này'}</button>
+    <label className="payment-image-label">Chọn ảnh QR (JPEG, PNG hoặc WebP, tối đa 2 MB)<input type="file" accept="image/jpeg,image/png,image/webp" disabled={saving} onChange={(event) => void selectImage(event.target.files?.[0])} /></label>
+    <button className="primary-button installment-qr-save" type="submit" disabled={saving || !imageFile || selectedQrNote?.status !== 'found'}>{saving ? 'Đang lưu QR…' : 'Lưu QR Cho Khoản Này'}</button>
     {error && <NoticeDialog title="Không thể thiết lập QR" message={error} onClose={() => setError('')} />}
   </form>
 }
