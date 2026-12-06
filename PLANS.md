@@ -35,7 +35,7 @@ All implementation slices use isolated worktrees, so shared source paths can be 
 
 ## v0.1.4 planned
 
-- [ ] Add a scheduled nightly GitHub Actions run for the full Playwright suite on Chrome and Edge. Keep PR/push checks unchanged, do not deploy from the scheduled workflow, and retain failure traces/artifacts for QA triage. Decide whether to run the mocked browser suite only or include the local API/RLS job after verifying runner support and CI cost.
+- [x] Add the scheduled daily GitHub Actions run for the full Playwright suite on Chrome and Edge. It does not deploy and retains test artifacts for QA triage. Production UI smoke runs separately at 01:05 Asia/Ho_Chi_Minh, one hour after the 00:05 full E2E start; it intercepts Supabase with synthetic responses and does not write Production data. Verified in `.github/workflows/e2e-nightly.yml` and `.github/workflows/prod-ui-smoke.yml` on 2026-12-06.
 
 ## v0.1.0
 
