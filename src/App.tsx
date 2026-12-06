@@ -99,16 +99,38 @@ function isValidInstallmentQrSignedUrl(value: string | null | undefined): value 
 type Tab = 'overview' | 'orders' | 'installments' | 'reports' | 'accounts' | 'payment-settings'
 
 const validTabs: Tab[] = ['overview', 'orders', 'installments', 'reports', 'accounts', 'payment-settings']
+const routeByTab: Record<Tab, string> = {
+  overview: '',
+  orders: 'orders-management',
+  installments: 'installments-management',
+  reports: 'report',
+  accounts: 'accounts-management',
+  'payment-settings': 'payments-management',
+}
+
+function tabPath(tab: Tab) {
+  const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`
+  return `${basePath}${routeByTab[tab]}`
+}
 
 function tabFromUrl(url: URL): Tab {
+  const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`
+  const relativePath = url.pathname.startsWith(basePath) ? url.pathname.slice(basePath.length) : url.pathname.replace(/^\/+/, '')
+  const normalizedPath = relativePath.replace(/\/+$/, '')
+  if (normalizedPath) {
+    const pathEntry = Object.entries(routeByTab).find(([, path]) => path === normalizedPath)
+    if (pathEntry) return pathEntry[0] as Tab
+  }
+
+  // Keep old emailed/bookmarked URLs usable and normalize them on page load.
   const value = url.searchParams.get('tab')
   return validTabs.includes(value as Tab) ? value as Tab : 'overview'
 }
 
 function urlForTab(tab: Tab) {
   const url = new URL(window.location.href)
-  if (tab === 'overview') url.searchParams.delete('tab')
-  else url.searchParams.set('tab', tab)
+  url.pathname = tabPath(tab)
+  url.searchParams.delete('tab')
   return `${url.pathname}${url.search}${url.hash}`
 }
 
@@ -233,8 +255,7 @@ export default function App() {
       setTab(nextTab)
 
       const rawTab = currentUrl.searchParams.get('tab')
-      const hasInvalidOrDefaultTab = rawTab !== null && (!validTabs.includes(rawTab as Tab) || nextTab === 'overview')
-      if (nextTab !== requestedTab || hasInvalidOrDefaultTab) {
+      if (nextTab !== requestedTab || rawTab !== null || currentUrl.pathname !== tabPath(nextTab)) {
         window.history.replaceState(window.history.state, '', urlForTab(nextTab))
       }
     }
@@ -2448,7 +2469,8 @@ function ReportsPanel({cycles,onUpdated}:{cycles:any[];onUpdated:()=>Promise<voi
   }).format(new Date(reportSnapshot.timestamp)) : 'DD/MM/YYYY'
   const reportSubject = `ShopeeLin · Báo cáo dư nợ ${reportSubjectDate}`
   const appLink = new URL(window.location.href)
-  appLink.searchParams.set('tab', 'installments')
+  appLink.pathname = tabPath('installments')
+  appLink.searchParams.delete('tab')
   const clearSendRequestId = () => {
     setSendRequestId('')
     try { window.sessionStorage.removeItem('shopeelin-report-send-request') } catch { /* storage may be disabled */ }

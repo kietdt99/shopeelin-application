@@ -11,7 +11,9 @@ Historical entries for v0.1.0–v0.1.2 are reconstructed from their release bran
 
 ### Changed
 
-- Refresh the Viewer visual hierarchy across Overview, navigation, Orders, and Installments for clearer debt and payment scanning.
+- Redesign the full application for Admin and Viewer around the approved Sen Vườn PC and mobile mockups, with responsive layouts across Overview, Orders, Installments, Reports, Accounts, Payment Settings, forms, dialogs, and states.
+- Use `/` for Overview and clean routes `/orders-management`, `/installments-management`, `/report`, `/accounts-management`, and `/payments-management`; legacy `?tab=` links normalize to these paths.
+- Use Vercel root-host paths by default and explicitly set the repository base path only for the retained manual GitHub Pages fallback.
 - Remove Reports from Viewer navigation and redirect Viewer Reports deep links/history to Orders; keep the Admin Báo Cáo tab and replace its old report/export view with the live-data New Report preview.
 - Hide fully paid installment plans from Viewer Overview while keeping their records and contribution history available in Trả Góp.
 - Apply the selected Sen Vườn logo, ShopeeLin tab title, and mint/pink Viewer colors to distinguish Shopee debt from installment balances.

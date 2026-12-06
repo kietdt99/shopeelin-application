@@ -121,3 +121,17 @@
 - The customer screenshots confirm Vercel project `shopeelin` is connected to `kietdt99/shopeelin-application`; Production and Preview Supabase variables point to the corresponding projects. Vercel Production Branch is still `main`; only the customer can change it, after review/authorization. No Vercel setting or production deployment was changed in this preparation.
 - Supabase GitHub integrations are disconnected, so migrations remain separate from Git branch promotion and must follow the reviewed staging-first process.
 - The docs/workflow changes were merged to `main` by PR #76. No GitHub Pages deployment, Supabase migration, or production data change was performed for that release-process update.
+
+### 2026-12-06 — Vercel Production branch confirmation
+
+- The customer screenshot confirms the Vercel project `shopeelin` saved the Production Branch as exactly `release/production`. The Redeploy prompt remains untouched. No Production deployment was triggered.
+- PR #75 is merged to `main` at `ca89c3c`; exact-head run #47644184540 passed with 690 E2E passed, 30 skipped, 0 failed, and Vercel Preview/Preview Comments passed. This is not v0.2.1 Production deployment evidence.
+- The approved Sen Vườn scope is a whole-app redesign. Work is split by screen in isolated worktrees and tracked in `PLANS.md`; local design preview is fake-data only and must be guarded to development mode when integrated.
+
+### 2026-12-06 — Sen Vườn candidate integration and local preview
+
+- Integrated app shell/Overview (`2b3973f`), Orders/Add Order (`cf763ad`), Installments/QR (`f0fcbc4`), Reports/Accounts/Payments (`569fb23`), product/avatar illustration wiring (`f1b7e05`), and test-impact selection (`7e21461`) into the isolated candidate worktree `feature/v021-sen-vuon-redesign`. Parallel edits to the same source paths were integrated from independent worktrees; a CSS media-query closure conflict was resolved and rechecked.
+- Vercel uses `/` as the default Vite asset base so deep app paths work on `shopeelin.vercel.app`. The manual GitHub Pages fallback explicitly builds with `/shopeelin-application/`. The app uses `/`, `/orders-management`, `/installments-management`, `/report`, `/accounts-management`, and `/payments-management`; old `?tab=` links are normalized while preserving auth hash and unrelated query values.
+- Integrated the isolated design preview behind `import.meta.env.DEV && ?demo=design`; its code has no Supabase client, fetch, XHR, or external image dependency. Desktop Admin/Viewer interactions and the email-confirmation mock were observed in the browser. A 390×844 screenshot confirms mobile stacking, but visual review found the current illustrations and layout still differ from the approved mockup. Customer reiterated the fidelity requirement; screen-by-screen refinement and final QA remain open.
+- Current candidate `pnpm build` passes with no CSS syntax warning; minified main JS is 524.62 kB, above Vite's 500 kB advisory threshold. No full E2E was run on the integrated candidate yet. Test-impact selector focused checks passed 4/4 on its source branch; `quality.yml` still requires full `pnpm test:e2e` for every PR to `main`.
+- External gates remain open: independent security review, hosted Staging migration/Auth/RLS/Cron/Edge Function checks, Gmail OAuth and actual lower-environment sends, QR plan association and physical-device validation, customer Non-prod review, Production cutover, and explicit deployment authorization. No hosted database, real email, or Production deployment was changed here.
