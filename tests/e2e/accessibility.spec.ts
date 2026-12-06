@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { test, expect, mockSupabase, signIn } from './fixtures'
+import { test, expect, mockSupabase, signIn, navigateToAppTab } from './fixtures'
 import type { Page } from '@playwright/test'
 
 type AccessibilityFinding = { surface: string; id: string; impact: string | undefined; help: string; targets: string[]; failureSummaries: string[] }
@@ -35,19 +35,19 @@ test('Login and authenticated application surfaces pass automated accessibility 
   await signIn(page, 'admin')
   findings.push(...await collectAccessibilityViolations(page, 'Admin overview'))
 
-  await page.locator('.sidebar').getByRole('button', { name: 'Đơn Hàng' }).click()
-  await expect(page.getByRole('heading', { name: 'Đơn hàng' })).toBeVisible()
+  await navigateToAppTab(page, 'orders')
+  await expect(page.getByRole('heading', { name: 'Quản Lý Đơn Hàng' })).toBeVisible()
   findings.push(...await collectAccessibilityViolations(page, 'Admin orders'))
 
-  await page.locator('.sidebar').getByRole('button', { name: 'Trả Góp' }).click()
-  await expect(page.getByRole('heading', { name: 'Trả Góp' })).toBeVisible()
+  await navigateToAppTab(page, 'installments')
+  await expect(page.getByRole('heading', { name: 'Quản Lý Trả Góp' })).toBeVisible()
   findings.push(...await collectAccessibilityViolations(page, 'Admin installments'))
 
-  await page.getByRole('button', { name: 'Báo Cáo' }).click()
+  await navigateToAppTab(page, 'reports')
   await expect(page.getByRole('heading', { name: 'Báo Cáo', exact: true })).toBeVisible()
   findings.push(...await collectAccessibilityViolations(page, 'Admin reports'))
 
-  await page.getByRole('button', { name: 'Tài Khoản' }).click()
+  await navigateToAppTab(page, 'accounts')
   await expect(page.getByRole('heading', { name: 'Quản Lý Tài Khoản' })).toBeVisible()
   findings.push(...await collectAccessibilityViolations(page, 'Admin account management'))
 
@@ -78,7 +78,7 @@ test('Viewer payment and order surfaces pass automated accessibility checks', as
   findings.push(...await collectAccessibilityViolations(page, 'Viewer payment dialog'))
   await page.getByRole('button', { name: 'Đóng' }).click()
 
-  await page.locator('.sidebar').getByRole('button', { name: 'Đơn Hàng' }).click()
+  await navigateToAppTab(page, 'orders')
   await expect(page.getByRole('heading', { name: 'Đơn hàng' })).toBeVisible()
   findings.push(...await collectAccessibilityViolations(page, 'Viewer orders'))
   expect(findings.map(({ surface, id, impact, help, targets, failureSummaries }) => `${surface}: ${id} (${impact}) — ${help}; selector ${targets.join(', ')}; ${failureSummaries.join(' | ')}`), 'WCAG 2.1 A/AA violations by UI surface').toEqual([])

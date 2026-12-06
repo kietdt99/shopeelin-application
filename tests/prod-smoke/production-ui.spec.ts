@@ -1,7 +1,7 @@
-import { expect, mockSupabase, signIn, test, type MockCycle, type MockOrder } from '../e2e/fixtures'
+import { expect, mockSupabase, navigateToAppTab, signIn, test, type MockCycle, type MockOrder } from '../e2e/fixtures'
 import { installProductionNetworkGuard } from './network-guard'
 
-const productionBaseURL = process.env.PROD_UI_BASE_URL ?? 'https://kietdt99.github.io/shopee-lin/'
+const productionBaseURL = process.env.PROD_UI_BASE_URL ?? 'https://shopeelin.vercel.app/'
 const supabaseOrigin = process.env.VITE_SUPABASE_URL ? new URL(process.env.VITE_SUPABASE_URL).origin : ''
 
 if (!supabaseOrigin || supabaseOrigin === new URL(productionBaseURL).origin) {
@@ -38,7 +38,7 @@ test('Admin can inspect, filter, sort and fill Add Order without writing product
   await page.goto('./')
 
   await signIn(page, 'admin')
-  await page.getByRole('button', { name: 'Đơn Hàng', exact: true }).click()
+  await navigateToAppTab(page, 'orders')
   const rows = page.locator('.order-row')
   await expect(rows).toHaveCount(2)
   await expectNoHorizontalOverflow()

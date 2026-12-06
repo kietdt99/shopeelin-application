@@ -1,4 +1,4 @@
-import { test as base, expect, type Page } from '@playwright/test'
+import { test as base, expect, type Locator, type Page } from '@playwright/test'
 
 export type TestRole = 'admin' | 'viewer'
 export type MockOrder = {
@@ -725,6 +725,36 @@ export const test = base.extend<{
 
 export { expect }
 
+export type AppTab = 'overview' | 'orders' | 'installments' | 'reports' | 'accounts' | 'payments'
+
+/** Open the visible navigation surface for either the desktop sidebar or mobile drawer. */
+export async function openAppNavigation(page: Page): Promise<Locator> {
+  const existingDrawer = page.getByRole('dialog', { name: 'Menu ShopeeLin' })
+  if (await existingDrawer.isVisible()) return existingDrawer.getByRole('navigation', { name: 'Điều hướng chính' })
+  const menuTrigger = page.getByRole('button', { name: 'Mở menu điều hướng', exact: true })
+  if (await menuTrigger.isVisible()) {
+    await menuTrigger.click()
+    const drawer = page.getByRole('dialog', { name: 'Menu ShopeeLin' })
+    await expect(drawer).toBeVisible()
+    return drawer.getByRole('navigation', { name: 'Điều hướng chính' })
+  }
+  return page.locator('.sidebar').getByRole('navigation')
+}
+
+/** Navigate by logical destination while allowing Admin and Viewer wording. */
+export async function navigateToAppTab(page: Page, tab: AppTab) {
+  const names: Record<AppTab, string | RegExp> = {
+    overview: 'Tổng Quan',
+    orders: /^(?:Quản Lý )?Đơn Hàng$/,
+    installments: /^(?:Quản Lý )?Trả Góp$/,
+    reports: 'Quản Lý Báo Cáo',
+    accounts: 'Quản Lý Tài Khoản',
+    payments: 'Quản Lý Thanh Toán',
+  }
+  const navigation = await openAppNavigation(page)
+  await navigation.getByRole('button', { name: names[tab], exact: true }).click()
+}
+
 export async function signIn(page: Page, role: TestRole) {
   const shortcut = page.getByTestId(role === 'admin' ? 'local-login-admin' : 'local-login-tester')
   if (await shortcut.isVisible().catch(() => false)) {
@@ -734,6 +764,10 @@ export async function signIn(page: Page, role: TestRole) {
     await page.getByRole('textbox', { name: 'Mật Khẩu' }).fill('test-password')
     await page.getByRole('button', { name: 'Đăng nhập' }).click()
   }
-  await expect(page.getByRole('button', { name: 'ShopeeLin', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Tổng Quan', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^ShopeeLin/ }).first()).toBeVisible()
+  const navigation = await openAppNavigation(page)
+  await expect(navigation.getByRole('button', { name: 'Tổng Quan', exact: true })).toBeVisible()
+  if (await page.getByRole('dialog', { name: 'Menu ShopeeLin' }).isVisible()) {
+    await page.getByRole('dialog', { name: 'Menu ShopeeLin' }).getByRole('button', { name: 'Đóng menu', exact: true }).click()
+  }
 }

@@ -46,7 +46,7 @@ for (const role of ['admin', 'viewer'] as const) {
     await mockSupabase(page, role)
     await signIn(page, role)
 
-    const brand = page.getByRole('button', { name: 'ShopeeLin', exact: true })
+    const brand = page.getByRole('button', { name: /^ShopeeLin/ }).first()
     await expect(brand).toBeVisible()
     const mark = brand.locator('.shopeelin-brand__mark')
     await expectVisibleLotusLogo(mark)

@@ -1,4 +1,4 @@
-import { test, expect, mockSupabase, signIn } from './fixtures'
+import { test, expect, mockSupabase, signIn, navigateToAppTab } from './fixtures'
 import type { Locator } from '@playwright/test'
 
 const mayCycle = { id: 'cycle-may-2026', label: '05.2026', starts_on: '2026-04-21', ends_on: '2026-05-20', opening_balance: 0, status: 'open' as const }
@@ -28,7 +28,7 @@ test('mobile Add Order shows OCR entry first and keeps manual fields available',
   await page.goto('/')
   await mockSupabase(page, 'admin', { cycles: [mayCycle] })
   await signIn(page, 'admin')
-  await page.getByRole('button', { name: 'Đơn Hàng', exact: true }).click()
+  await navigateToAppTab(page, 'orders')
   await page.getByRole('button', { name: 'Thêm Đơn Hàng' }).click()
 
   const dialog = page.getByRole('dialog', { name: 'Thêm Đơn Hàng' })
@@ -85,7 +85,7 @@ test('OCR failure leaves an editable draft and requires delivery confirmation an
   expect(ocrPayloadRequests).toEqual([])
   await signIn(page, 'admin')
   expect(ocrPayloadRequests).toEqual([])
-  await page.getByRole('button', { name: 'Đơn Hàng' }).click()
+  await navigateToAppTab(page, 'orders')
   await page.getByRole('button', { name: 'Thêm Đơn Hàng' }).click()
   const dialog = page.getByRole('dialog', { name: 'Thêm Đơn Hàng' })
   expect(ocrPayloadRequests).toEqual([])
@@ -157,7 +157,7 @@ test('real local OCR worker fills an editable draft from a synthetic image witho
 
   await page.goto('/')
   await signIn(page, 'admin')
-  await page.getByRole('button', { name: 'Đơn Hàng', exact: true }).click()
+  await navigateToAppTab(page, 'orders')
   await page.getByRole('button', { name: 'Thêm Đơn Hàng' }).click()
   const dialog = page.getByRole('dialog', { name: 'Thêm Đơn Hàng' })
   await expectOcrEntryBeforeManualFields(dialog)
@@ -222,7 +222,7 @@ test('replacing a successful OCR image clears untouched suggestions and keeps Ad
 
   await page.goto('/')
   await signIn(page, 'admin')
-  await page.getByRole('button', { name: 'Đơn Hàng', exact: true }).click()
+  await navigateToAppTab(page, 'orders')
   await page.getByRole('button', { name: 'Thêm Đơn Hàng' }).click()
   const dialog = page.getByRole('dialog', { name: 'Thêm Đơn Hàng' })
   await expectOcrEntryBeforeManualFields(dialog)
@@ -312,17 +312,18 @@ test('retries an uncertain save after reload with the same UUID and rejects chan
 
   const openNewOrder = async () => {
     await page.goto('/')
-    const appNavigation = page.getByRole('navigation', { name: 'Điều hướng' })
+    const appNavigation = page.locator('.sidebar').getByRole('navigation')
     const localLoginShortcut = page.getByTestId('local-login-admin')
     const emailField = page.getByLabel('Email')
+    const mobileMenuTrigger = page.getByRole('button', { name: 'Mở menu điều hướng', exact: true })
     await expect.poll(async () =>
       await appNavigation.isVisible().catch(() => false)
+        || await mobileMenuTrigger.isVisible().catch(() => false)
         || await localLoginShortcut.isVisible().catch(() => false)
         || await emailField.isVisible().catch(() => false),
     ).toBe(true)
-    if (!(await appNavigation.isVisible().catch(() => false))) await signIn(page, 'admin')
-    await expect(appNavigation).toBeVisible()
-    await page.getByRole('button', { name: 'Đơn Hàng', exact: true }).click()
+    if (await localLoginShortcut.isVisible().catch(() => false) || await emailField.isVisible().catch(() => false)) await signIn(page, 'admin')
+    await navigateToAppTab(page, 'orders')
     await page.getByRole('button', { name: 'Thêm Đơn Hàng' }).click()
     return page.getByRole('dialog', { name: 'Thêm Đơn Hàng' })
   }
@@ -374,7 +375,7 @@ test('snapshot-backed order description is read-only while legacy description re
   await mockSupabase(page, 'admin', { cycles: [mayCycle], orders: [snapshotOrder as any, legacyOrder] })
   await page.goto('/')
   await signIn(page, 'admin')
-  await page.getByRole('button', { name: 'Đơn Hàng', exact: true }).click()
+  await navigateToAppTab(page, 'orders')
 
   const snapshotRow = page.locator('.order-row').filter({ hasText: 'Saved snapshot product' })
   await snapshotRow.getByRole('button', { name: 'Sửa Đơn' }).click()

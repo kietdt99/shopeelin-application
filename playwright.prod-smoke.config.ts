@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
 
-const baseURL = process.env.PROD_UI_BASE_URL ?? 'https://kietdt99.github.io/shopee-lin/'
+const baseURL = process.env.PROD_UI_BASE_URL ?? 'https://shopeelin.vercel.app/'
 const productionOrigin = new URL(baseURL).origin
 
 export default defineConfig({

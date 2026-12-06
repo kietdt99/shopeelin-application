@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, mockSupabase, signIn, test, type MockInstallmentSummary } from './fixtures'
+import { expect, mockSupabase, signIn, test, navigateToAppTab, openAppNavigation, type MockInstallmentSummary } from './fixtures'
 
 const plans: MockInstallmentSummary[] = [
   { id: 'v021-plan-partial', name: 'S25 Ultra', total_amount: 21_599_000, total_paid: 3_599_000, payment_qr_image_path: 'viewer/s25-qr.png' },
@@ -36,10 +36,10 @@ test('Viewer installment progress exposes accurate values and payment eligibilit
   await expect(noQr.getByRole('button', { name: 'Thanh Toán' })).toHaveCount(0)
   await expect(noQr.getByText('Admin chưa thiết lập QR cho khoản này.')).toBeVisible()
 
-  await page.getByRole('navigation', { name: 'Điều hướng chính' }).getByRole('button', { name: 'Trả Góp', exact: true }).click()
-  const paidPlan = page.locator('.installment-block').filter({ hasText: 'Headphones' })
+  await navigateToAppTab(page, 'installments')
+  const paidPlan = page.locator('.installment-plan-card').filter({ has: page.getByRole('heading', { name: 'Headphones', exact: true }) })
   await expect(paidPlan).toBeVisible()
-  await expect(paidPlan.getByText('Đã góp đủ.')).toBeVisible()
+  await expect(paidPlan.getByText('Đã góp đủ')).toBeVisible()
 })
 
 test('Viewer overview has no clipping or overlap across the v0.2.1 viewport matrix', async ({ page, expectNoHorizontalOverflow }, testInfo) => {
@@ -102,7 +102,7 @@ test('Viewer first fold at 320x568 shows both debts and payment actions with dir
   })
   await signIn(page, 'viewer')
 
-  const navigation = page.getByRole('navigation', { name: 'Điều hướng chính' })
+  const navigation = await openAppNavigation(page)
   await expect(navigation.getByRole('button', { name: 'Đơn Hàng', exact: true })).toBeVisible()
   await expect(navigation.getByRole('button', { name: 'Trả Góp', exact: true })).toBeVisible()
   await expect(page.getByText('Xem chi tiết', { exact: false })).toHaveCount(0)
@@ -149,7 +149,7 @@ test('Viewer Orders and Installments stay within narrow and desktop layouts', as
     orders: [{ id: 'v021-detail-order', description: 'Synthetic responsive test order', placed_at: '2026-12-01', amount: 25_000, status: 'unpaid', billing_cycle_id: cycle.id }],
   })
   await signIn(page, 'viewer')
-  const navigation = page.getByRole('navigation', { name: 'Điều hướng' })
+  const navigation = await openAppNavigation(page)
   await expect(navigation.getByRole('button', { name: 'Đơn Hàng', exact: true })).toBeVisible()
   await expect(navigation.getByRole('button', { name: 'Trả Góp', exact: true })).toBeVisible()
   await expect(page.locator('details.viewer-detail-navigation')).toHaveCount(0)
@@ -161,8 +161,10 @@ test('Viewer Orders and Installments stay within narrow and desktop layouts', as
   const viewports = [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 1366, height: 768 }]
 
   for (const item of cases) {
-    await page.getByRole('navigation', { name: 'Điều hướng' }).getByRole('button', { name: item.tab, exact: true }).click()
-    await expect(navigation.getByRole('button', { name: item.tab, exact: true })).toHaveAttribute('aria-current', 'page')
+    await navigateToAppTab(page, item.tab === 'Đơn Hàng' ? 'orders' : item.tab === 'Trả Góp' ? 'installments' : 'overview')
+    const activeNavigation = await openAppNavigation(page)
+    await expect(activeNavigation.getByRole('button', { name: item.tab, exact: true })).toHaveAttribute('aria-current', 'page')
+    if (await page.getByRole('dialog', { name: 'Menu ShopeeLin' }).isVisible()) await page.getByRole('dialog', { name: 'Menu ShopeeLin' }).getByRole('button', { name: 'Đóng menu' }).click()
     await expect(page.getByRole('heading', { name: item.heading })).toBeVisible()
     for (const viewport of viewports) {
       await page.setViewportSize(viewport)
@@ -185,7 +187,7 @@ test('Viewer Installments passes WCAG 2.1 A/AA scans and exposes no write contro
   await mockSupabase(page, 'viewer', { installmentSummary: plans, cycles: [cycle] })
   await signIn(page, 'viewer')
   const violations: string[] = []
-  await page.locator('.sidebar').getByRole('button', { name: 'Trả Góp', exact: true }).click()
+  await navigateToAppTab(page, 'installments')
   await expect(page.getByRole('heading', { name: 'Trả Góp' })).toBeVisible()
   await expect(page.getByRole('button', { name: /Tạo Khoản Trả Góp|Ghi Nhận Góp/ })).toHaveCount(0)
   const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
@@ -214,7 +216,7 @@ test('Viewer Overview and Orders pass automated WCAG 2.1 A/AA scans', async ({ p
 
   await expect(page.getByRole('heading', { name: 'Dư nợ Shopee' })).toBeVisible()
   await scan('Viewer Overview')
-  await page.getByRole('navigation', { name: 'Điều hướng' }).getByRole('button', { name: 'Đơn Hàng', exact: true }).click()
+  await navigateToAppTab(page, 'orders')
   await expect(page.getByRole('heading', { name: 'Đơn hàng' })).toBeVisible()
   await scan('Viewer Orders')
   expect(findings, 'WCAG 2.1 A/AA violations on refreshed Viewer surfaces').toEqual([])
@@ -225,23 +227,24 @@ test('Viewer Reports route redirects to Orders and direct navigation omits Repor
   await page.goto('/?tab=reports')
   await signIn(page, 'viewer')
   await expect(page.getByRole('heading', { name: 'Đơn hàng' })).toBeVisible()
-  await expect(page).toHaveURL((url) => url.pathname === '/' && url.searchParams.get('tab') === 'orders')
-  const navigation = page.getByRole('navigation', { name: 'Điều hướng' })
+  await expect(page).toHaveURL((url) => url.pathname === '/orders-management' && !url.searchParams.has('tab'))
+  const navigation = await openAppNavigation(page)
   await expect(navigation.getByRole('button', { name: 'Đơn Hàng', exact: true })).toBeVisible()
   await expect(navigation.getByRole('button', { name: 'Trả Góp', exact: true })).toBeVisible()
-  await expect(navigation.getByRole('button', { name: 'Báo Cáo', exact: true })).toHaveCount(0)
+  await expect(navigation.getByRole('button', { name: 'Quản Lý Báo Cáo', exact: true })).toHaveCount(0)
   await expect(page.locator('details.viewer-detail-navigation')).toHaveCount(0)
 
   // Model a legacy browser-history entry from before Reports was removed.
   await page.evaluate(() => window.history.pushState({ legacyTab: 'reports' }, '', '/?tab=reports'))
-  await navigation.getByRole('button', { name: 'Trả Góp', exact: true }).click()
+  if (await page.getByRole('dialog', { name: 'Menu ShopeeLin' }).isVisible()) await page.getByRole('dialog', { name: 'Menu ShopeeLin' }).getByRole('button', { name: 'Đóng menu' }).click()
+  await navigateToAppTab(page, 'installments')
   await expect(page.getByRole('heading', { name: 'Trả Góp' })).toBeVisible()
   await page.goBack()
   await expect(page.getByRole('heading', { name: 'Đơn hàng' })).toBeVisible()
-  await expect(page).toHaveURL((url) => url.pathname === '/' && url.searchParams.get('tab') === 'orders')
+  await expect(page).toHaveURL((url) => url.pathname === '/orders-management' && !url.searchParams.has('tab'))
   await page.goForward()
   await expect(page.getByRole('heading', { name: 'Trả Góp' })).toBeVisible()
-  await expect(page).toHaveURL((url) => url.pathname === '/' && url.searchParams.get('tab') === 'installments')
+  await expect(page).toHaveURL((url) => url.pathname === '/installments-management' && !url.searchParams.has('tab'))
 })
 
 test('Reduced motion removes progress and payment-action transitions', async ({ page }) => {
@@ -264,33 +267,51 @@ test('Viewer key path has visible keyboard focus in navigation order and 44px to
   await mockSupabase(page, 'viewer', { installmentSummary: [plans[0]], orders: [] })
   await signIn(page, 'viewer')
 
-  const navigation = page.getByRole('navigation', { name: 'Điều hướng' })
+  const navigation = await openAppNavigation(page)
+  const isMobile = (page.viewportSize()?.width ?? 1280) <= 900
   const overviewTab = navigation.getByRole('button', { name: 'Tổng Quan', exact: true })
   const ordersTab = navigation.getByRole('button', { name: 'Đơn Hàng', exact: true })
   const installmentsTab = navigation.getByRole('button', { name: 'Trả Góp', exact: true })
-  await overviewTab.focus()
-  await page.keyboard.press('Tab')
-  await expect(ordersTab).toBeFocused()
-  await expect.poll(() => ordersTab.evaluate((element) => element.matches(':focus-visible'))).toBe(true)
-  await page.keyboard.press('Tab')
-  await expect(installmentsTab).toBeFocused()
-  await expect.poll(() => installmentsTab.evaluate((element) => element.matches(':focus-visible'))).toBe(true)
-  await page.keyboard.press('Enter')
+  if (isMobile) {
+    await expect(page.getByRole('dialog', { name: 'Menu ShopeeLin' }).getByRole('button', { name: 'Đóng menu' })).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(overviewTab).toBeFocused()
+    await expect.poll(() => overviewTab.evaluate((element) => element.matches(':focus-visible'))).toBe(true)
+    await page.keyboard.press('Tab')
+    await expect(ordersTab).toBeFocused()
+    await expect.poll(() => ordersTab.evaluate((element) => element.matches(':focus-visible'))).toBe(true)
+    await page.keyboard.press('Tab')
+    await expect(installmentsTab).toBeFocused()
+    await expect.poll(() => installmentsTab.evaluate((element) => element.matches(':focus-visible'))).toBe(true)
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('button', { name: 'Mở menu điều hướng', exact: true })).toBeFocused()
+  } else {
+    await overviewTab.focus()
+    await page.keyboard.press('Tab')
+    await expect(ordersTab).toBeFocused()
+    await expect.poll(() => ordersTab.evaluate((element) => element.matches(':focus-visible'))).toBe(true)
+    await page.keyboard.press('Tab')
+    await expect(installmentsTab).toBeFocused()
+    await expect.poll(() => installmentsTab.evaluate((element) => element.matches(':focus-visible'))).toBe(true)
+    await page.keyboard.press('Enter')
+  }
   await expect(page.getByRole('heading', { name: 'Trả Góp' })).toBeVisible()
-  await page.keyboard.press('Tab')
-  const paymentButton = page.locator('.installment-block').filter({ hasText: 'S25 Ultra' }).getByRole('button', { name: /Thanh Toán · QR/ })
+  if (isMobile) await page.getByRole('button', { name: 'Mở menu điều hướng', exact: true }).press('Tab')
+  else await page.keyboard.press('Tab')
+  const paymentButton = page.locator('.installment-plan-card').filter({ has: page.getByRole('heading', { name: 'S25 Ultra', exact: true }) }).getByRole('button', { name: /Thanh Toán · QR/ })
   await expect(paymentButton).toBeFocused()
   await expect.poll(() => paymentButton.evaluate((element) => element.matches(':focus-visible'))).toBe(true)
 
   for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport)
     if (viewport.width === 320) {
-      await navigation.getByRole('button', { name: 'Tổng Quan', exact: true }).click()
+      if (await page.getByRole('dialog', { name: 'Menu ShopeeLin' }).isVisible()) await page.getByRole('dialog', { name: 'Menu ShopeeLin' }).getByRole('button', { name: 'Đóng menu' }).click()
+      await navigateToAppTab(page, 'overview')
       await expect(page.getByRole('heading', { name: 'Dư nợ Shopee' })).toBeVisible()
     }
     const geometry = await page.evaluate(() => {
       const selectors = [
-        '.viewer-tabs .tab',
+        '.mobile-menu-trigger',
         '.viewer-overview .v020-debt-card--featured .v020-debt-card__action',
         '.viewer-overview .v020-debt-card--installment .v020-debt-card__action',
       ]
@@ -314,11 +335,11 @@ test('Admin overview and installment controls remain available after Viewer refr
   await mockSupabase(page, 'admin', { installmentSummary: plans })
   await signIn(page, 'admin')
   await expect(page.locator('.v020-debt-card')).toHaveCount(0)
-  await expect(page.locator('.balance-card')).toBeVisible()
-  await page.locator('.sidebar').getByRole('button', { name: 'Trả Góp', exact: true }).click()
+  await expect(page.getByText('Công nợ Shopee', { exact: true }).filter({ visible: true }).first()).toBeVisible()
+  await navigateToAppTab(page, 'installments')
   await expect(page.getByRole('button', { name: 'Tạo Khoản Trả Góp' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Ghi Nhận Lần Góp' }).first()).toBeVisible()
-  await page.getByRole('button', { name: 'Báo Cáo', exact: true }).click()
+  await navigateToAppTab(page, 'reports')
   await expect(page.getByRole('button', { name: /Khóa sổ kỳ này|Mở khóa kỳ/ })).toHaveCount(0)
 })
 
@@ -330,7 +351,7 @@ test('Admin Reports remain accessible and show the approved New Report preview',
   })
   await page.goto('/')
   await signIn(page, 'admin')
-  await page.getByRole('button', { name: 'Báo Cáo', exact: true }).click()
+  await navigateToAppTab(page, 'reports')
   await expect(page.getByRole('heading', { name: 'Báo Cáo', exact: true })).toBeVisible()
   await expect(page.getByText('Tổng dư nợ Shopee chưa thanh toán')).toBeVisible()
   await expect(page.getByText('25.000 ₫').first()).toBeVisible()

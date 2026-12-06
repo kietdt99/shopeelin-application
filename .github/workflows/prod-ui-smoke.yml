@@ -5,10 +5,6 @@ on:
     - cron: "5 1 * * *"
       timezone: "Asia/Ho_Chi_Minh"
   workflow_dispatch:
-  workflow_run:
-    workflows: [Deploy release]
-    types: [completed]
-    branches: ['release/v*']
 
 concurrency:
   group: production-ui-smoke
@@ -20,21 +16,12 @@ permissions:
 jobs:
   smoke:
     if: >-
-      always() && (
-        github.event_name == 'workflow_dispatch' ||
-        github.event_name == 'schedule' ||
-        (
-          github.event_name == 'workflow_run' &&
-          github.event.workflow_run.name == 'Deploy release' &&
-          github.event.workflow_run.conclusion == 'success' &&
-          startsWith(github.event.workflow_run.head_branch, 'release/v')
-        )
-      )
+      github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     name: Read-only UI smoke with mocked data
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      PROD_UI_BASE_URL: https://kietdt99.github.io/shopee-lin/
+      PROD_UI_BASE_URL: ${{ vars.PROD_UI_BASE_URL || 'https://shopeelin.vercel.app/' }}
       VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
     steps:
       - uses: actions/checkout@v6

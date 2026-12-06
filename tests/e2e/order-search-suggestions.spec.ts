@@ -1,4 +1,4 @@
-import { test, expect, mockSupabase, signIn } from './fixtures'
+import { test, expect, mockSupabase, signIn, navigateToAppTab } from './fixtures'
 import type { MockCycle, MockOrder } from './fixtures'
 
 const cycle: MockCycle = {
@@ -44,7 +44,7 @@ async function openOrders(page: import('@playwright/test').Page) {
   await mockSupabase(page, 'admin', { orders, cycles: [cycle] })
   await page.goto('/')
   await signIn(page, 'admin')
-  await page.getByRole('button', { name: 'Đơn Hàng' }).click()
+  await navigateToAppTab(page, 'orders')
 }
 
 test('search suggestions shorten labels, cap at six, and support arrow-key selection without filtering early', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { test, expect, mockSupabase, signIn, type MockCycle, type MockOrder } from './fixtures'
+import { test, expect, mockSupabase, signIn, navigateToAppTab, type MockCycle, type MockOrder } from './fixtures'
 
 const performanceCycle: MockCycle = {
   id: 'performance-cycle-2026-11',
@@ -59,7 +59,7 @@ test.describe('mocked Orders client performance baseline', () => {
 
         const rows = page.locator('.order-row')
         const renderStartedAt = performance.now()
-        await page.getByRole('button', { name: 'Đơn Hàng', exact: true }).click()
+        await navigateToAppTab(page, 'orders')
         await expect(rows).toHaveCount(count)
         const renderMs = performance.now() - renderStartedAt
         renderTimes.push(renderMs)
