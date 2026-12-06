@@ -13,6 +13,9 @@ $installmentGuardsMigrationSource = Join-Path $projectRoot 'supabase\migrations\
 $orderCompletionRulesMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261122140000_enforce_order_completion_rules.sql'
 $profileAvatarMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261122120000_profile_avatars.sql'
 $perPlanQrMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261202110000_per_installment_plan_payment_qr.sql'
+$reportEmailMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261206110000_report_email_send_log.sql'
+$reportEmailFunctionSource = Join-Path $projectRoot 'supabase\functions\send-report\index.ts'
+$reportEmailRendererSource = Join-Path $projectRoot 'supabase\functions\send-report\report-email-content.ts'
 $legacyImportSqlPath = Join-Path $projectRoot 'supabase\local\import_legacy.sql'
 $legacyImportApplySqlPath = Join-Path $projectRoot 'supabase\local\import_legacy_apply.sql'
 $legacyImportMarker = Join-Path $localWorkspace '.legacy-import-v1.applied'
@@ -98,6 +101,11 @@ Copy-Item -LiteralPath $profileAvatarMigrationSource -Destination (Join-Path $mi
 Copy-Item -LiteralPath $installmentGuardsMigrationSource -Destination (Join-Path $migrationDir '20261122130000_installment_payment_guards.sql') -Force
 Copy-Item -LiteralPath $orderCompletionRulesMigrationSource -Destination (Join-Path $migrationDir '20261122140000_enforce_order_completion_rules.sql') -Force
 Copy-Item -LiteralPath $perPlanQrMigrationSource -Destination (Join-Path $migrationDir '20261202110000_per_installment_plan_payment_qr.sql') -Force
+Copy-Item -LiteralPath $reportEmailMigrationSource -Destination (Join-Path $migrationDir '20261206110000_report_email_send_log.sql') -Force
+$localFunctionDir = Join-Path $localSupabase 'functions\send-report'
+New-Item -ItemType Directory -Force -Path $localFunctionDir | Out-Null
+Copy-Item -LiteralPath $reportEmailFunctionSource -Destination (Join-Path $localFunctionDir 'index.ts') -Force
+Copy-Item -LiteralPath $reportEmailRendererSource -Destination (Join-Path $localFunctionDir 'report-email-content.ts') -Force
 
 $dockerCli = Get-Command docker -ErrorAction SilentlyContinue
 if (-not $dockerCli) {
@@ -157,8 +165,8 @@ if (Test-Path -LiteralPath $legacyImportApplySqlPath) {
     Set-Content -LiteralPath $legacyImportMarker -Value 'legacy-import-v1' -Encoding ascii
   }
 } else {
-  Write-Host 'No local legacy import file was found; local Supabase will start with an empty ledger.'
-  Write-Host 'To include historical data, generate supabase/local/import_legacy.sql with scripts/import_legacy.py and rerun this command.'
+  Write-Host 'No local legacy import file was found; no one-time import was applied. Existing local rows are preserved.'
+  Write-Host 'A new local database will have an empty ledger. To import workbook data, generate supabase/local/import_legacy.sql and rerun this command.'
 }
 
 $statusResult = Invoke-SupabaseCli @('status', '--workdir', $localWorkspace, '--output', 'env')

@@ -23,7 +23,9 @@ async function collectAccessibilityViolations(page: Page, surface: string): Prom
     }))
 }
 
-test('Login and authenticated application surfaces pass automated accessibility checks', async ({ page }) => {
+test('Login and authenticated application surfaces pass automated accessibility checks', async ({ page }, testInfo) => {
+  // This test runs seven full axe scans; allow time when it shares workers with mobile OCR/QR tests.
+  testInfo.setTimeout(60_000)
   const findings: AccessibilityFinding[] = []
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Chọn Tài Khoản' })).toBeVisible()

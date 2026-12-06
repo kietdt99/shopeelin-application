@@ -473,7 +473,7 @@ export default function App() {
         </>}
         {isAdmin && <div className="sidebar-footer">
           <SidebarProfile profile={profile} onEdit={() => setShowDisplayName(true)} onSignOut={() => void signOut()} />
-          <span className="app-version">v0.2.0</span>
+          <span className="app-version">v0.2.1</span>
         </div>}
       </aside>
 
@@ -2224,6 +2224,10 @@ function supportsQrFileSharing() {
 function ReportsPanel({orders,allocations,plans,cycles,outstanding,dataLoadedAt,onUpdated}:{orders:Order[];allocations:OrderPaymentAllocation[];plans:InstallmentPlan[];cycles:any[];outstanding:number;dataLoadedAt:Date|null;onUpdated:()=>Promise<void>}){
   const [showSendConfirmation, setShowSendConfirmation] = useState(false)
   const [notice, setNotice] = useState('')
+  const [sending, setSending] = useState(false)
+  const [sendRequestId, setSendRequestId] = useState(() => {
+    try { return window.sessionStorage.getItem('shopeelin-report-send-request') ?? '' } catch { return '' }
+  })
   const [sendToAdmin, setSendToAdmin] = useState(true)
   const [sendToViewer, setSendToViewer] = useState(true)
   const selectedRecipients = [
@@ -2238,6 +2242,26 @@ function ReportsPanel({orders,allocations,plans,cycles,outstanding,dataLoadedAt,
     .filter(({ amount }) => amount > 0)
     .sort((left, right) => right.cycle.starts_on.localeCompare(left.cycle.starts_on))
   const activePlans = plans.filter((plan) => plan.total_amount > plan.total_paid)
+    .sort((left, right) => left.name.localeCompare(right.name, 'vi'))
+  const reportSnapshot = {
+    timestamp: dataLoadedAt?.toISOString() ?? '',
+    content: {
+      outstanding,
+      cycles: outstandingCycles.map(({ cycle, amount }) => ({
+        id: cycle.id,
+        label: cycle.label,
+        starts_on: cycle.starts_on,
+        ends_on: cycle.ends_on,
+        amount,
+      })),
+      plans: activePlans.map((plan) => ({
+        id: plan.id,
+        name: plan.name,
+        total_amount: plan.total_amount,
+        total_paid: plan.total_paid,
+      })),
+    },
+  }
   const reportTimestamp = dataLoadedAt ? new Intl.DateTimeFormat('vi-VN', {
     dateStyle: 'long',
     timeStyle: 'short',
@@ -2245,6 +2269,18 @@ function ReportsPanel({orders,allocations,plans,cycles,outstanding,dataLoadedAt,
   }).format(dataLoadedAt) : 'chưa tải được số liệu'
   const appLink = new URL(window.location.href)
   appLink.searchParams.set('tab', 'installments')
+  const clearSendRequestId = () => {
+    setSendRequestId('')
+    try { window.sessionStorage.removeItem('shopeelin-report-send-request') } catch { /* storage may be disabled */ }
+  }
+  const openSendConfirmation = () => {
+    if (!sendRequestId) {
+      const nextRequestId = crypto.randomUUID()
+      setSendRequestId(nextRequestId)
+      try { window.sessionStorage.setItem('shopeelin-report-send-request', nextRequestId) } catch { /* duplicate clicks remain guarded by sending state */ }
+    }
+    setShowSendConfirmation(true)
+  }
 
   const toggleClose = async (cycle: { id: string; status: string }) => {
     if (!supabase) return
@@ -2256,9 +2292,107 @@ function ReportsPanel({orders,allocations,plans,cycles,outstanding,dataLoadedAt,
     await onUpdated()
   }
 
-  const confirmSend = () => {
-    setShowSendConfirmation(false)
-    setNotice('Chức năng gửi email chưa được cấu hình. Báo cáo chưa được gửi.')
+  const confirmSend = async () => {
+    if (!supabase || sending || selectedRecipients.length === 0) return
+    setSending(true)
+    const requestId = sendRequestId || crypto.randomUUID()
+    if (!sendRequestId) {
+      setSendRequestId(requestId)
+      try { window.sessionStorage.setItem('shopeelin-report-send-request', requestId) } catch { /* request id is also held in component state */ }
+    }
+    const recipientRoles = [
+      ...(sendToAdmin ? ['admin'] : []),
+      ...(sendToViewer ? ['viewer'] : []),
+    ]
+    try {
+      const { data, error } = await supabase.functions.invoke('send-report', {
+        body: { requestId, recipientRoles, previewSnapshot: reportSnapshot },
+      })
+      if (error) {
+        const response = (error as { context?: Response }).context
+        const failure = response ? await response.clone().json().catch(() => null) : null
+        if (failure?.status === 'not_configured') {
+          clearSendRequestId()
+          setNotice('Chưa cấu hình gửi email từ tài khoản Admin. Báo cáo chưa được gửi.')
+          setShowSendConfirmation(false)
+          return
+        }
+        if (failure?.status === 'sender_mismatch' || failure?.status === 'recipient_unavailable') {
+          clearSendRequestId()
+          setNotice('Tài khoản gửi hoặc địa chỉ Bé Lin chưa khớp hồ sơ. Báo cáo chưa được gửi.')
+          setShowSendConfirmation(false)
+          return
+        }
+        if (failure?.status === 'stale_preview') {
+          clearSendRequestId()
+          await onUpdated()
+          setNotice('Số liệu xem trước đã thay đổi hoặc quá 5 phút. Báo cáo đã được làm mới; vui lòng kiểm tra lại trước khi gửi.')
+          setShowSendConfirmation(false)
+          return
+        }
+        if (failure?.status === 'not_sent' || failure?.status === 'failed') {
+          clearSendRequestId()
+          setNotice('Báo cáo chưa được gửi. Kiểm tra cấu hình email hoặc thử lại sau.')
+          setShowSendConfirmation(false)
+          return
+        }
+        if (failure?.status === 'duplicate') {
+          const delivered = new Set<string>(failure.deliveredRoles ?? [])
+          if (delivered.has('admin')) setSendToAdmin(false)
+          if (delivered.has('viewer')) setSendToViewer(false)
+          if (failure.previousStatus === 'sent' || failure.previousStatus === 'partial' || failure.previousStatus === 'failed') {
+            clearSendRequestId()
+            setNotice(failure.previousStatus === 'failed'
+              ? 'Yêu cầu trước không gửi được email; bạn có thể thử lại sau khi kiểm tra cấu hình.'
+              : 'Yêu cầu trước đã được xử lý; không gửi email trùng lần nữa.')
+          } else {
+            setNotice('Yêu cầu trước đang chạy hoặc chưa xác định được kết quả. Hãy kiểm tra hộp thư trước khi gửi lại.')
+          }
+          setShowSendConfirmation(false)
+          return
+        }
+        setNotice('Chưa xác nhận được kết quả gửi email. Hãy kiểm tra hộp thư trước khi gửi lại.')
+        setShowSendConfirmation(false)
+        return
+      }
+      if (data?.status === 'sent') {
+        clearSendRequestId()
+        setNotice('Đã gửi báo cáo từ email Admin đến các người nhận đã chọn.')
+        setShowSendConfirmation(false)
+      } else if (data?.status === 'partial') {
+        clearSendRequestId()
+        const delivered = new Set<string>(data.deliveredRoles ?? [])
+        if (delivered.has('admin')) setSendToAdmin(false)
+        if (delivered.has('viewer')) setSendToViewer(false)
+        setNotice('Báo cáo chỉ gửi thành công một phần. Các người nhận đã nhận được mail sẽ được bỏ chọn; hãy kiểm tra hộp thư trước khi thử lại.')
+        setShowSendConfirmation(false)
+      } else if (data?.status === 'not_configured') {
+        clearSendRequestId()
+        setNotice('Chưa cấu hình gửi email từ tài khoản Admin. Báo cáo chưa được gửi.')
+        setShowSendConfirmation(false)
+      } else if (data?.status === 'duplicate') {
+        const delivered = new Set<string>(data.deliveredRoles ?? [])
+        if (delivered.has('admin')) setSendToAdmin(false)
+        if (delivered.has('viewer')) setSendToViewer(false)
+        if (data.previousStatus === 'sent' || data.previousStatus === 'partial' || data.previousStatus === 'failed') clearSendRequestId()
+        setNotice(data.previousStatus === 'unknown' || data.previousStatus === 'sending'
+          ? 'Yêu cầu trước chưa xác định được kết quả. Hãy kiểm tra hộp thư trước khi gửi lại.'
+          : 'Yêu cầu này đã được xử lý trước đó; ứng dụng không gửi trùng email.')
+        setShowSendConfirmation(false)
+      } else if (data?.status === 'unknown') {
+        setNotice('Chưa xác định được email đã gửi hay chưa. Hãy kiểm tra hộp thư trước khi thử lại.')
+        setShowSendConfirmation(false)
+      } else {
+        if (data?.status !== 'unknown') clearSendRequestId()
+        setNotice('Gửi báo cáo không thành công. Vui lòng thử lại sau khi kiểm tra hộp thư.')
+        setShowSendConfirmation(false)
+      }
+    } catch {
+      setNotice('Chưa xác nhận được kết quả gửi email. Hãy kiểm tra hộp thư trước khi gửi lại.')
+      setShowSendConfirmation(false)
+    } finally {
+      setSending(false)
+    }
   }
 
   return <>
@@ -2277,6 +2411,7 @@ function ReportsPanel({orders,allocations,plans,cycles,outstanding,dataLoadedAt,
             <span id="report-shopee-heading">Tổng dư nợ Shopee chưa thanh toán</span>
             <strong>{formatVnd(outstanding)}</strong>
           </section>
+          <p className="new-report-empty">Tổng dư nợ có thể khác tổng các kỳ nếu sổ có điều chỉnh đã ghi nhận.</p>
 
           <section className="new-report-section" aria-labelledby="report-cycles-heading">
             <h4 id="report-cycles-heading">Các kỳ Shopee còn dư nợ</h4>
@@ -2325,8 +2460,8 @@ function ReportsPanel({orders,allocations,plans,cycles,outstanding,dataLoadedAt,
           {selectedRecipients.length === 0 && <p className="new-report-recipient-error" role="status">Chọn ít nhất một người nhận.</p>}
         </fieldset>
         <div className="new-report-actions">
-          <button className="primary-button" type="button" disabled={selectedRecipients.length === 0} onClick={() => setShowSendConfirmation(true)}>Gửi Báo Cáo</button>
-          <p>Chức năng gửi email chưa được cấu hình. Bấm nút để xem bước xác nhận; email sẽ không được gửi.</p>
+          <button className="primary-button" type="button" disabled={selectedRecipients.length === 0} onClick={openSendConfirmation}>Gửi Báo Cáo</button>
+          <p>Email được gửi từ tài khoản Admin đã kết nối.</p>
         </div>
       </section>
       {cycles.length > 0 && <details className="new-report-cycle-management">
@@ -2341,15 +2476,15 @@ function ReportsPanel({orders,allocations,plans,cycles,outstanding,dataLoadedAt,
     </section>
     {showSendConfirmation && <Dialog title="Xác nhận gửi báo cáo" onClose={() => setShowSendConfirmation(false)}>
       <div className="form-stack new-report-confirmation">
+        <p>Email sẽ được gửi từ tài khoản Gmail của Admin.</p>
         <p>Báo cáo sẽ được gửi đến:</p>
         <ul className="new-report-recipient-list" aria-label="Danh sách người nhận">
           {selectedRecipients.map((recipient) => <li key={recipient}>{recipient}</li>)}
         </ul>
         <p>Số liệu chốt lúc {reportTimestamp}.</p>
-        <p className="new-report-send-blocked" role="status">Gửi email chưa được cấu hình. Xác nhận bên dưới chỉ đóng hộp thoại; không có email nào được gửi.</p>
         <div className="dialog-actions">
-          <button className="secondary-button" type="button" onClick={() => setShowSendConfirmation(false)}>Hủy</button>
-          <button className="primary-button" type="button" onClick={confirmSend}>Gửi Báo Cáo</button>
+          <button className="secondary-button" type="button" disabled={sending} onClick={() => setShowSendConfirmation(false)}>Hủy</button>
+          <button className="primary-button" type="button" disabled={sending} onClick={() => void confirmSend()}>{sending ? 'Đang Gửi…' : 'Gửi Báo Cáo'}</button>
         </div>
       </div>
     </Dialog>}

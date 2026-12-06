@@ -635,6 +635,11 @@ export async function mockSupabase(page: Page, role: TestRole, seed: MockSeed = 
       return
     }
 
+    if (url.pathname === '/functions/v1/send-report' && request.method() === 'POST') {
+      await route.fulfill({ status: 200, json: { status: 'sent', deliveredRoles: body.recipientRoles ?? [] } })
+      return
+    }
+
     if (url.pathname.startsWith('/auth/v1/')) {
       await route.fulfill({ status: 404, json: { message: 'Unexpected mocked Auth request' } })
       return

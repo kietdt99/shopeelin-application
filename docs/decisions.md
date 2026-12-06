@@ -217,6 +217,18 @@ Use **Ngày Giao** for the Admin Add Order date field as requested, and keep Add
 
 **Source:** Customer approved the recipient-toggle confirmation popup mockup. Implement its approved interaction with Admin and Viewer role toggles both enabled by default in every environment, allow selection only through those role-bound destinations, and show selected roles in the confirmation. UI implementation is recorded in `f4c6999` on `feature/v021-report-recipients`; focused E2E is pending/re-running. This design approval does not authorize or configure email delivery: the UI must continue to state that no email will be sent until provider, sender, secrets, authorization, duplicate-send/error handling, and retention are implemented and reviewed.
 
+## 2026-12-06 — New Report sender and delivery
+
+**Source:** Customer chose to send mail from the Admin's email. Use the Admin's own Gmail account through the Gmail API; a custom sending domain is not required. OAuth is authorized once by Admin and requests only `openid`, `email`, and `gmail.send`; verify the returned email identity matches the authenticated Admin profile. Do not read the inbox or accept arbitrary From/To addresses. Admin and Bé Lin role toggles remain on by default in every environment; a selected Viewer maps only to Bé Lin, not the Viewer test alias. Send separate emails to preserve recipient privacy. Generate report content server-side, compare it to the visible snapshot and reject stale/mismatched previews, require confirmation, and persist only a UUID, role names, status, safe error code, and timestamps for 90 days. Repeated request UUIDs never resend. OAuth secrets stay in Supabase Function Secrets. No live send or hosted migration/function deployment occurs until the independent database/security review and approved deployment path are complete. Current implementation and setup instructions are on `feature/v021-report-email`.
+
+## 2026-12-06 — v0.2.1 buyer-order link requirement reaffirmed
+
+**Source:** Current release goal supersedes the earlier 2026-12-05 decision to defer buyer-link fetching. Shopee URL extraction is P0 and blocks v0.2.1. Admin must be able to paste a buyer order link, review/edit extracted order data, and save only after confirmation. Local screenshot OCR remains the fallback. The official Shopee Open Platform `get_order_detail` is seller/shop-authorized and does not establish buyer purchase-history access; no supported buyer API/MCP is verified. Do not use the private `/api/v4` endpoint, browser cookies, or scraping. If no official buyer access path can be verified, report the blocker and do not mark release ready.
+
+## 2026-12-06 — Defer buyer-link extraction from v0.2.1
+
+**Source:** Customer clarified that the Shopee-link auto-extraction feature should be excluded from v0.2.1 rather than holding the whole version. This supersedes the preceding same-day release-blocker decision for v0.2.1 scope. Keep the current manual/local-OCR Add Order flow, with Admin review, in this release. Track buyer-link extraction as a separate future feature; no unsupported API, browser cookies, or scraping may be used.
+
 ## 2026-12-03 — v0.2.0 release authorization
 
 The customer authorized the v0.2.0 production release and explicitly said not to wait for another confirmation during this release. This authorizes deployment when release gates pass; it does not waive migration safety, QA, security verification, or production smoke requirements.

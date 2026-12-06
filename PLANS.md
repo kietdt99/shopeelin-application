@@ -1,5 +1,16 @@
 # Implementation plan
 
+## v0.2.1 current release objective — 2026-12-06
+
+- [x] Implement Admin Gmail report delivery in the candidate: JWT-verified Edge Function, server-side report assembly and stale-preview guard, role-bound separate recipients, UUID duplicate protection, and 90-day role-only log. Sender is the Admin's own Gmail account, confirmed by the customer. See `docs/report-email-setup.md`.
+- [x] Align release metadata with v0.2.1 in `package.json` and the app footer; assert the displayed version in desktop/mobile E2E.
+- [x] Reconstruct CHANGELOG history for deployed v0.1.0–v0.1.2 from their release branches and successful GitHub Pages deployment runs; mark that no tags exist for those historical versions.
+- [ ] **Deferred feature: buyer-order link extraction.** Excluded from v0.2.1 scope by the customer's latest direction; it does not block this release. The current release keeps manual entry and local screenshot OCR with Admin review. No supported buyer-history API has been verified. Revisit as a separate future feature only after an officially supported access path is established; do not use private `/api/v4` endpoints, cookies, or scraping.
+- [ ] Complete an independent Database/Security review of `report_email_send_requests` schema, grants, RLS, retention and Edge Function privilege boundary. Local Admin/Viewer API/RLS checks pass. No Supabase hosted mutation/deploy is approved in this task.
+- [ ] Configure OAuth in the Admin-owned Google Personal mode app and Supabase Function Secrets after customer preview/review; verify Admin identity and actual delivery to Admin and Bé Lin in an isolated lower environment. No OAuth credentials/secrets exist; the local function safely returns `not_configured` and has sent no email.
+- [ ] Push the current integrated candidate and obtain exact-head Quality checks. Latest local full E2E on the current worktree: **690 passed, 0 failed, 30 skipped / 720** in 22.0 minutes; the broad mobile accessibility timeout is resolved with a 60-second per-test allowance. `pnpm test:unit` passed **71/71**; send-report Deno tests **2/2**; `deno check`, `pnpm test:bundle`, and `git diff --check` passed. Initial JS gzip 140.2 KiB / 250 KiB; deferred JS 1517.0 KiB / 1600 KiB; CSS 12.1 KiB / 50 KiB. Exact-head PR CI remains pending.
+- [ ] Start the local application for customer test before production. Production deploy remains blocked until customer testing and fresh explicit approval.
+
 ## v0.1.4 planned
 
 - [ ] Add a scheduled nightly GitHub Actions run for the full Playwright suite on Chrome and Edge. Keep PR/push checks unchanged, do not deploy from the scheduled workflow, and retain failure traces/artifacts for QA triage. Decide whether to run the mocked browser suite only or include the local API/RLS job after verifying runner support and CI cost.

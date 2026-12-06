@@ -270,6 +270,29 @@ create table public.cycle_closings (
 create unique index cycle_closings_one_current_per_cycle
   on public.cycle_closings (billing_cycle_id) where is_current;
 
+create table public.report_email_send_requests (
+  request_id uuid primary key,
+  created_by uuid not null references auth.users(id) on delete restrict,
+  selected_recipients text[] not null,
+  delivered_recipients text[] not null default '{}',
+  status text not null check (status in ('sending', 'sent', 'partial', 'failed', 'unknown')),
+  error_code text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint report_email_selected_recipients_valid check (
+    cardinality(selected_recipients) between 1 and 2
+    and selected_recipients <@ array['admin', 'viewer']::text[]
+  ),
+  constraint report_email_delivered_recipients_valid check (
+    delivered_recipients <@ selected_recipients
+  ),
+  constraint report_email_error_code_safe check (
+    error_code is null or error_code ~ '^[a-z_]{1,48}$'
+  )
+);
+create index report_email_send_requests_created_at_idx
+  on public.report_email_send_requests (created_at);
+
 create or replace function public.reject_app_hard_delete()
 returns trigger language plpgsql set search_path = pg_catalog, public as $$
 begin
@@ -876,6 +899,7 @@ alter table public.installment_plans enable row level security;
 alter table public.installment_payments enable row level security;
 alter table public.ledger_entries enable row level security;
 alter table public.cycle_closings enable row level security;
+alter table public.report_email_send_requests enable row level security;
 
 create or replace function public.is_admin()
 returns boolean language sql stable security definer set search_path = pg_catalog, public as $$
@@ -1263,6 +1287,8 @@ create trigger protect_closed_cycle_orders before insert or update or delete on 
 for each row execute function public.reject_closed_cycle_order_write();
 
 create policy "read profiles" on public.profiles for select to authenticated using (id = auth.uid() or public.is_admin());
+create policy "admins read report email send log" on public.report_email_send_requests
+  for select to authenticated using (public.is_admin());
 create policy "read payment settings" on public.payment_settings for select to authenticated using (true);
 
 create or replace function public.update_payment_settings(p_note text, p_qr_image_path text)
@@ -1445,7 +1471,9 @@ create policy "profile avatar owner uploads" on storage.objects for insert to au
 
 revoke insert, update, delete, truncate on table public.profiles, public.payment_settings, public.billing_cycles, public.orders,
   public.payments, public.payment_allocations, public.installment_plans, public.installment_payments,
-  public.ledger_entries, public.cycle_closings from public, anon, authenticated;
+  public.ledger_entries, public.cycle_closings, public.report_email_send_requests from public, anon, authenticated;
+grant select on table public.report_email_send_requests to authenticated;
+grant select, insert, update, delete on table public.report_email_send_requests to service_role;
 revoke insert (label, starts_on, ends_on) on table public.billing_cycles
   from public, anon, authenticated;
 revoke insert (placed_at, description, amount, billing_cycle_id, notes, shopee_order_url, item_snapshot, request_idempotency_key, create_request_payload)

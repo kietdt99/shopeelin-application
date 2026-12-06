@@ -96,7 +96,7 @@ test('Admin can choose report recipients independently and blocks an empty selec
   expect(mock.requests.some((request) => request.path.includes('send-report') || request.path.includes('send_email'))).toBe(false)
 })
 
-test('Admin confirmation lists both default recipients and remains a no-send preview', async ({ page }) => {
+test('Admin confirms and sends the report to both default recipients', async ({ page }) => {
   const mock = await mockSupabase(page, 'admin', { cycles: [newestCycle], installmentSummary: [] })
   await signIn(page, 'admin')
   await page.getByRole('button', { name: 'Báo Cáo', exact: true }).click()
@@ -104,6 +104,7 @@ test('Admin confirmation lists both default recipients and remains a no-send pre
   await page.getByRole('button', { name: 'Gửi Báo Cáo' }).click()
   const confirmation = page.getByRole('dialog', { name: 'Xác nhận gửi báo cáo' })
   await expect(confirmation).toBeVisible()
+  await expect(confirmation).toContainText('Email sẽ được gửi từ tài khoản Gmail của Admin.')
   const recipientList = confirmation.getByRole('list', { name: 'Danh sách người nhận' })
   await expect(recipientList.getByRole('listitem')).toHaveCount(2)
   await expect(recipientList).toContainText('Admin')
@@ -113,8 +114,9 @@ test('Admin confirmation lists both default recipients and remains a no-send pre
 
   await page.getByRole('button', { name: 'Gửi Báo Cáo' }).click()
   await confirmation.getByRole('button', { name: 'Gửi Báo Cáo' }).click()
-  await expect(page.getByRole('dialog', { name: 'Thông Báo' })).toContainText('Báo cáo chưa được gửi.')
-  expect(mock.requests.some((request) => request.path.includes('send-report') || request.path.includes('send_email'))).toBe(false)
+  await expect(page.getByRole('dialog', { name: 'Thông Báo' })).toContainText('Đã gửi báo cáo từ email Admin đến các người nhận đã chọn.')
+  const sendRequest = mock.requests.find((request) => request.path === '/functions/v1/send-report')
+  expect(sendRequest?.body?.recipientRoles).toEqual(['admin', 'viewer'])
 })
 
 test('Admin report shows explicit empty states when no outstanding debts remain', async ({ page }) => {

@@ -1,5 +1,7 @@
 # Changelog
 
+Historical entries for v0.1.0–v0.1.2 are reconstructed from their release branches and successful GitHub Pages deployment runs; the repository has no Git tags for those versions.
+
 ## [0.2.1] — Unreleased
 
 ### Fixed
@@ -14,16 +16,18 @@
 - Hide fully paid installment plans from Viewer Overview while keeping their records and contribution history available in Trả Góp.
 - Apply the selected Sen Vườn logo, ShopeeLin tab title, and mint/pink Viewer colors to distinguish Shopee debt from installment balances.
 - Remove duplicate Viewer detail shortcuts so Orders and Trả Góp remain direct navigation items.
-- Remove the Admin Excel/PDF export controls from the report view. The preview and confirmation flow do not send email; provider and delivery setup are not approved or configured.
+- Remove the Admin Excel/PDF export controls. Add the approved confirmation and Gmail delivery implementation; live sending still requires Admin OAuth secrets and hosted function/migration setup.
+- Update the application footer and package metadata to version `0.2.1`.
 
 ### Added
 
-- Add delivery-confirmed Shopee order entry with local screenshot OCR as the primary assisted-entry path, editable review-before-save fields, structured product snapshots, and retry-safe create behavior. The Shopee URL is optional reference metadata only; no automatic link access or extraction is performed. Buyer-order integration is deferred and does not block this candidate.
-- Add Admin New Report preview using current Shopee cycle balances and outstanding installment plans. Intended recipient controls are Admin and Viewer role toggles, both on by default in every environment, with confirmation listing selected roles and no arbitrary email-address entry. The customer approved the confirmation popup mockup; its UI implementation is recorded in `f4c6999` and focused E2E is pending/re-running. The current confirmation explicitly says no email is sent, and no delivery provider or live sending is configured.
+- Record a follow-up CI proposal: allow each test case to carry multiple tags and let PR owners declare impacted test areas so CI can run a focused suite. Keep full E2E for release/nightly runs and changes whose impact is uncertain or security/data-sensitive; this is a proposal, not implemented behavior.
+- Add delivery-confirmed Shopee order entry with editable review-before-save fields, structured product snapshots, and retry-safe create behavior. Local screenshot OCR is the assisted-entry path in v0.2.1; buyer-link extraction is explicitly deferred to a later feature and does not block this release. Do not use cookies, scraping, or the private API.
+- Add Admin New Report preview using current Shopee cycle balances and outstanding installment plans, recipient role toggles, and the approved confirmation popup. Add a Gmail Edge Function with Admin/OAuth identity checks, server-computed report data, selected-role recipients, duplicate-request protection, and a minimal delivery log. Live delivery is not verified: Gmail OAuth secrets and hosted function/migration setup are still outstanding.
 
 ### Quality
 
-- Add regression coverage for responsive layouts, reduced motion, keyboard focus, touch-target sizing, Viewer Reports redirect/history behavior, product snapshots, paid-plan Overview visibility, and the New Report preview/no-send behavior. Automated and mocked checks do not establish hosted data/security, physical-device behavior, or production release status. Buyer-order link extraction is intentionally deferred from v0.2.1.
+- Add regression coverage for responsive layouts, reduced motion, keyboard focus, touch-target sizing, Viewer Reports redirect/history behavior, product snapshots, paid-plan Overview visibility, and the New Report flow. Automated and mocked checks do not establish hosted data/security, real email delivery, physical-device behavior, or production release status. Buyer-link extraction is deferred from v0.2.1; the current release path is manual/OCR with Admin review.
 
 ## [0.2.0] — 2026-12-03
 
@@ -65,3 +69,35 @@
 
 - Derive test redirects from the active Playwright port and include a desktop-only synthetic Orders performance baseline.
 - Add a local API configuration guard that refuses hosted or non-loopback Supabase URLs.
+
+## [0.1.2] — 2026-11-22
+
+### Added
+
+- Let Viewers download the configured payment QR image, preserving the original image format and using a stable filename.
+- Add ShopeeLin branding to the hosted login screen.
+- Add restrained interaction motion and coverage for reduced-motion preferences.
+
+### Fixed
+
+- Keep the mobile Orders date label/value readable and keep cycle/status filters within the viewport without overlapping controls.
+- Preserve filter usability and QR download behavior across the supported mobile viewport sizes.
+
+## [0.1.1] — 2026-11-22
+
+### Added
+
+- Add persistent sidebar navigation, profile editing, avatar support, and Admin account management for the two-user workflow.
+- Add a local Supabase test-account shortcut for Admin and Viewer development.
+- Add append-only order history, soft-delete/restore, and server-side rules for payment, cancellation/refund, and installment contributions.
+
+### Security
+
+- Restrict anonymous RPC execution and add Viewer RLS verification and financial-write serialization checks.
+
+## [0.1.0] — 2026-11-21
+
+### Added
+
+- Launch the ShopeeLin web app with Admin/Viewer sign-in, Shopee order and billing-cycle tracking, payment allocation, installment tracking, reports, and QR payment display.
+- Add Supabase-backed role policies and financial RPCs, with GitHub Pages deployment from a protected release branch.
