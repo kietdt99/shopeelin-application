@@ -1415,7 +1415,7 @@ function OrdersPanel({ orders, allocations, cycles, isAdmin, onUpdated, onCreate
   }
 
   return <section className="content-stack">
-    <div className="page-heading orders-page-heading"><div><h2>Đơn Hàng</h2></div></div>
+    <div className="page-heading orders-page-heading"><div><p className="eyebrow">Quản Lý</p><h2>Quản Lý Đơn Hàng</h2><p className="orders-page-description">Theo dõi đơn đã giao, thanh toán và lịch sử theo kỳ.</p></div></div>
     <section className="order-tools">
       <form className="order-search" role="search" ref={searchFormRef} onSubmit={(event) => { event.preventDefault(); setAppliedSearch(searchInput.trim()); setSearchSuggestionsOpen(false); setActiveSearchSuggestion(-1) }}>
         <input aria-label="Tìm Kiếm Đơn Hàng" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded={searchSuggestionsOpen && searchSuggestions.length > 0} aria-controls={searchSuggestionsOpen && searchSuggestions.length > 0 ? 'order-search-suggestions' : undefined} aria-activedescendant={activeSearchSuggestion >= 0 ? `order-search-suggestion-${activeSearchSuggestion}` : undefined} placeholder="Tìm Kiếm Đơn Hàng" value={searchInput} onFocus={() => { if (searchSuggestions.length) setSearchSuggestionsOpen(true) }} onChange={(event) => { setSearchInput(event.target.value); setSearchSuggestionsOpen(true); setActiveSearchSuggestion(-1) }} onKeyDown={(event) => {
@@ -1929,7 +1929,7 @@ function OrderDialog({ order, lockFinancialFields = false, onClose, onSaved, onC
       setError('Chưa xác định được kết quả lần lưu. Hãy kiểm tra kết nối rồi bấm Lưu lại; yêu cầu sẽ dùng cùng một mã để tránh tạo trùng.')
     }
   }
-  return <Dialog title={order ? 'Sửa Đơn Hàng' : 'Thêm Đơn Hàng'} onClose={handleDialogClose}><form className="form-stack" onSubmit={save}>
+  return <Dialog title={order ? 'Sửa Đơn Hàng' : 'Thêm Đơn Hàng'} className="order-entry-dialog" onClose={handleDialogClose}><div className="order-dialog-intro"><span className="order-dialog-lotus" aria-hidden="true">✿</span><div><p className="eyebrow">{order ? 'Cập nhật thông tin' : 'Đơn hàng đã giao thành công'}</p><h3>{order ? 'Rà soát thông tin đơn' : 'Tạo Đơn Hàng Mới'}</h3><p>{order ? 'Điều chỉnh thông tin được phép cập nhật.' : 'Nhập thủ công hoặc tạo nháp từ ảnh. Kiểm tra lại toàn bộ thông tin trước khi lưu.'}</p></div></div><form className="form-stack order-entry-form" onSubmit={save}>
     <fieldset className="order-form-fields" disabled={saving || uncertainSubmission}>
     {!order && pendingKeyRecovery && <section className="order-pending-recovery" aria-label="Khôi phục lần lưu đơn hàng trước">
       <p>Phiên trước có lần lưu chưa xác định. Nếu nhập lại đúng thông tin, ứng dụng sẽ dùng lại mã yêu cầu để kiểm tra và tránh tạo đơn trùng.</p>
@@ -1954,14 +1954,14 @@ function OrderDialog({ order, lockFinancialFields = false, onClose, onSaved, onC
       </div>
     </section>}
     {!order && <label className="filter-option order-delivery-confirmation"><input type="checkbox" required checked={deliveryConfirmed} disabled={saving} onChange={(event) => setDeliveryConfirmed(event.target.checked)} /><span>Tôi đã tự kiểm tra trên Shopee và xác nhận đơn đã giao thành công</span></label>}
-    <label><span className="label-title"><span className="label-copy">Mô Tả Đơn Hàng</span><span className="required-marker" aria-hidden="true">*</span></span><input required value={description} readOnly={Boolean(order?.item_snapshot)} aria-describedby={order?.item_snapshot ? 'snapshot-backed-description-hint' : undefined} onChange={(event) => { descriptionTouchedRef.current = true; setDescription(event.target.value) }} />{order?.item_snapshot && <span id="snapshot-backed-description-hint" className="hint">Mô tả được tạo từ chi tiết sản phẩm đã lưu nên chỉ xem để tránh lệch dữ liệu.</span>}</label>
+    <label className="order-description-field"><span className="label-title"><span className="label-copy">Mô Tả Đơn Hàng</span><span className="required-marker" aria-hidden="true">*</span></span><input required value={description} readOnly={Boolean(order?.item_snapshot)} aria-describedby={order?.item_snapshot ? 'snapshot-backed-description-hint' : undefined} onChange={(event) => { descriptionTouchedRef.current = true; setDescription(event.target.value) }} />{order?.item_snapshot && <span id="snapshot-backed-description-hint" className="hint">Mô tả được tạo từ chi tiết sản phẩm đã lưu nên chỉ xem để tránh lệch dữ liệu.</span>}</label>
     {order?.item_snapshot && <section className="order-snapshot-readonly" aria-label="Chi tiết sản phẩm đã lưu, chỉ xem">
       <h3>Chi tiết sản phẩm <span>(chỉ xem)</span></h3>
       <OrderItemSnapshotList items={order.item_snapshot.items} />
     </section>}
     {order && <label>Đơn Hàng Shopee (Không Bắt Buộc)<input type="url" value={shopeeOrderUrl} onChange={(event) => setShopeeOrderUrl(event.target.value)} placeholder="https://shopee.vn/user/purchase/order/248511385254562?type=3" /><span className="hint">Link chỉ được lưu làm tham chiếu; ứng dụng không tự đọc dữ liệu đơn từ URL.</span></label>}
-    <label><span className="label-title"><span className="label-copy">Ngày Giao</span><span className="required-marker" aria-hidden="true">*</span></span><input required type="date" value={placedAt} disabled={lockFinancialFields || saving} onChange={(event) => { deliveryDateTouchedRef.current = true; setPlacedAt(event.target.value) }} /></label>
-    <label><span className="label-title"><span className="label-copy">Số Tiền (VND)</span><span className="required-marker" aria-hidden="true">*</span></span><input required inputMode="numeric" value={amount} disabled={lockFinancialFields || saving} onChange={(event) => { amountTouchedRef.current = true; setAmount(event.target.value.replace(/\D/g, '')) }} /></label>
+    <label className="order-delivery-date-field"><span className="label-title"><span className="label-copy">Ngày Giao</span><span className="required-marker" aria-hidden="true">*</span></span><input required type="date" value={placedAt} disabled={lockFinancialFields || saving} onChange={(event) => { deliveryDateTouchedRef.current = true; setPlacedAt(event.target.value) }} /></label>
+    <label className="order-amount-field"><span className="label-title"><span className="label-copy">Số Tiền (VND)</span><span className="required-marker" aria-hidden="true">*</span></span><input required inputMode="numeric" value={amount} disabled={lockFinancialFields || saving} onChange={(event) => { amountTouchedRef.current = true; setAmount(event.target.value.replace(/\D/g, '')) }} /></label>
     {!order && <section className="order-items-editor" aria-label="Chi tiết sản phẩm đơn hàng">
       <div className="order-items-heading"><strong id="order-items-heading">Chi tiết sản phẩm <span className="required-marker" aria-hidden="true">*</span></strong></div>
       <p className="hint">Thêm ít nhất một sản phẩm. Tổng tiền đơn hàng bên trên vẫn là số tiền dùng để tính dư nợ.</p>
