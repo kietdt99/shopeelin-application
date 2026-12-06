@@ -1,8 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from 'react'
 import {
   BarChart3, Check, ChevronRight, CreditCard, House, LogOut, Menu, Package,
   QrCode, ReceiptText, Users, Wallet, X,
 } from 'lucide-react'
+import headphonesPhoto from './assets/design-preview/headphones.jpg'
+import tabletPhoto from './assets/design-preview/tablet.jpg'
+import watchPhoto from './assets/design-preview/watch.jpg'
 import { BrandLogo } from './components/BrandLogo'
 import './local-design-preview.css'
 
@@ -59,6 +62,7 @@ export function LocalDesignPreview() {
   const [page, setPage] = useState<PreviewPage>('overview')
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [demoNotice, setDemoNotice] = useState(true)
+  const [previewControlsOpen, setPreviewControlsOpen] = useState(false)
   const [emailModalOpen, setEmailModalOpen] = useState(false)
   const [emailPreviewMessage, setEmailPreviewMessage] = useState('')
   const toolbarRef = useRef<HTMLDivElement>(null)
@@ -136,12 +140,14 @@ export function LocalDesignPreview() {
 
   return <div className="local-preview" data-preview-role={role}>
     <div ref={toolbarRef} className="local-preview__toolbar">
-      <span className="local-preview__badge"><span /> LOCAL DESIGN PREVIEW · DỮ LIỆU MINH HỌA</span>
-      <div className="local-preview__switch" role="group" aria-label="Xem giao diện theo vai trò">
-        <button type="button" className={role === 'admin' ? 'is-active' : ''} onClick={() => { setRole('admin'); setPage('overview'); setDrawerOpen(false) }}>Admin</button>
-        <button type="button" className={role === 'viewer' ? 'is-active' : ''} onClick={() => { setRole('viewer'); setPage('overview'); setDrawerOpen(false) }}>Viewer</button>
-      </div>
-      {role === 'viewer' && <label className="local-preview__test-viewer">Profile <select value={viewerPerson} onChange={event => setViewerPerson(event.target.value as 'viewer' | 'tester')}><option value="viewer">Bé Lin · nữ</option><option value="tester">Tester Quèn · nam</option></select></label>}
+      <button type="button" className="local-preview__controls-toggle" aria-expanded={previewControlsOpen} onClick={() => setPreviewControlsOpen(value => !value)}>{previewControlsOpen ? 'Đóng tùy chọn' : 'Tùy chọn xem trước'}<span aria-hidden="true">{previewControlsOpen ? '−' : '+'}</span></button>
+      {previewControlsOpen && <><span className="local-preview__badge"><span /> LOCAL DESIGN PREVIEW · DỮ LIỆU MINH HỌA</span>
+        <div className="local-preview__switch" role="group" aria-label="Xem giao diện theo vai trò">
+          <button type="button" className={role === 'admin' ? 'is-active' : ''} onClick={() => { setRole('admin'); setPage('overview'); setDrawerOpen(false) }}>Admin</button>
+          <button type="button" className={role === 'viewer' ? 'is-active' : ''} onClick={() => { setRole('viewer'); setPage('overview'); setDrawerOpen(false) }}>Viewer</button>
+        </div>
+        {role === 'viewer' && <label className="local-preview__test-viewer">Profile <select value={viewerPerson} onChange={event => setViewerPerson(event.target.value as 'viewer' | 'tester')}><option value="viewer">Bé Lin · nữ</option><option value="tester">Tester Quèn · nam</option></select></label>}
+      </>}
     </div>
 
     <div ref={appShellRef} className="preview-app-shell">
@@ -159,7 +165,7 @@ export function LocalDesignPreview() {
       </header>
 
       <main className="preview-content">
-        {demoNotice && <div className="preview-safety-note" role="status"><span>Dữ liệu xem trước — không kết nối hoặc thay đổi cơ sở dữ liệu.</span><button type="button" aria-label="Đóng ghi chú" onClick={() => setDemoNotice(false)}><X size={16} /></button></div>}
+        {demoNotice && previewControlsOpen && <div className="preview-safety-note" role="status"><span>Dữ liệu xem trước — không kết nối hoặc thay đổi cơ sở dữ liệu.</span><button type="button" aria-label="Đóng ghi chú" onClick={() => setDemoNotice(false)}><X size={16} /></button></div>}
         {page === 'overview' && <OverviewPage role={role} onNavigate={navigate} />}
         {page === 'orders' && <OrdersPage role={role} />}
         {page === 'installments' && <InstallmentsPage />}
@@ -192,23 +198,24 @@ function ProfilePanel({ person, compact = false }: { person: typeof people.admin
 }
 
 function Avatar({ face, name }: { face: string; name: string }) {
+  const id = useId().replace(/:/g, '')
   return <span className={`preview-avatar preview-avatar--${face}`} role="img" aria-label={`Avatar ${name}`}>
     {face === 'female' ? <svg viewBox="0 0 64 64" aria-hidden="true">
-      <defs><linearGradient id="lin-bg" x1="0" x2="1" y1="0" y2="1"><stop stopColor="#fff5f8"/><stop offset="1" stopColor="#f6c8d8"/></linearGradient><linearGradient id="lin-hair" x1="0" x2="1" y1="0" y2="1"><stop stopColor="#684a43"/><stop offset="1" stopColor="#352c2d"/></linearGradient><linearGradient id="lin-shirt" x1="0" x2="1"><stop stopColor="#f6b6cc"/><stop offset="1" stopColor="#df7e9f"/></linearGradient></defs>
-      <circle cx="32" cy="32" r="31" fill="url(#lin-bg)"/><circle cx="32" cy="32" r="27" fill="#ffe8f0"/>
-      <path d="M8 63c1-12 7-19 17-22h14c10 3 16 10 17 22" fill="url(#lin-shirt)"/><path d="m23 41 9 9 9-9 4 4-6 18H25l-6-18Z" fill="#fff2f6"/><path d="M14 31C9 10 20 4 32 5c15 1 23 13 17 31l-3 13H18Z" fill="url(#lin-hair)"/>
+      <defs><linearGradient id={`${id}-lin-bg`} x1="0" x2="1" y1="0" y2="1"><stop stopColor="#fff5f8"/><stop offset="1" stopColor="#f6c8d8"/></linearGradient><linearGradient id={`${id}-lin-hair`} x1="0" x2="1" y1="0" y2="1"><stop stopColor="#684a43"/><stop offset="1" stopColor="#352c2d"/></linearGradient><linearGradient id={`${id}-lin-shirt`} x1="0" x2="1"><stop stopColor="#f6b6cc"/><stop offset="1" stopColor="#df7e9f"/></linearGradient></defs>
+      <circle cx="32" cy="32" r="31" fill={`url(#${id}-lin-bg)`}/><circle cx="32" cy="32" r="27" fill="#ffe8f0"/>
+      <path d="M8 63c1-12 7-19 17-22h14c10 3 16 10 17 22" fill={`url(#${id}-lin-shirt)`}/><path d="m23 41 9 9 9-9 4 4-6 18H25l-6-18Z" fill="#fff2f6"/><path d="M14 31C9 10 20 4 32 5c15 1 23 13 17 31l-3 13H18Z" fill={`url(#${id}-lin-hair)`}/>
       <path d="M19 27c0-10 5-17 13-17s14 7 14 17v8c0 11-7 17-14 17s-13-6-13-17Z" fill="#f6c9ac"/><path d="M18 28c0-15 8-21 17-19 8 1 12 7 12 17-6-1-12-6-15-12-3 7-8 11-14 14Z" fill="url(#lin-hair)"/><path d="M18 28c-3 8-2 17 2 23l4-11-1-13Zm28 0c3 8 2 17-2 23l-4-11 1-13Z" fill="#4a3532"/>
       <path d="M24 33q2-2 4 0m8 0q2-2 4 0" fill="none" stroke="#543833" strokeWidth="1.6" strokeLinecap="round"/><path d="M27 40q5 5 10 0" fill="none" stroke="#b95d69" strokeWidth="1.6" strokeLinecap="round"/><ellipse cx="22" cy="38" rx="3" ry="2" fill="#ef8da8" opacity=".65"/><ellipse cx="42" cy="38" rx="3" ry="2" fill="#ef8da8" opacity=".65"/><path d="m46 17 2-4 2 4 4 2-4 2-2 4-2-4-4-2Z" fill="#fff" opacity=".9"/><circle cx="18" cy="18" r="1.5" fill="#fff"/>
-    </svg> : <svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="male-bg" x1="0" x2="1" y1="0" y2="1"><stop stopColor="#e8f7f4"/><stop offset="1" stopColor="#b8d9d5"/></linearGradient></defs><circle cx="32" cy="32" r="31" fill="url(#male-bg)"/><path d="M8 63c1-13 8-20 18-22h12c10 2 17 9 18 22" fill="#4c9878"/><path d="m23 41 9 8 9-8 4 5-6 17H25l-6-17Z" fill="#e6f3ee"/><ellipse cx="32" cy="29" rx="15" ry="18" fill="#f2c5a7"/><path d="M17 26C15 12 23 7 33 7c11 0 17 7 15 19-6-3-10-8-12-13-5 7-11 10-19 13Z" fill="#354b45"/><path d="m18 27-2 10 5-3m25-7 2 10-5-3" fill="#354b45"/><path d="M25 30h1m12 0h1" stroke="#493832" strokeWidth="2" strokeLinecap="round"/><path d="M28 38q4 3 8 0" fill="none" stroke="#a9585d" strokeWidth="1.6" strokeLinecap="round"/></svg>}
+    </svg> : <svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id={`${id}-male-bg`} x1="0" x2="1" y1="0" y2="1"><stop stopColor="#e8f7f4"/><stop offset="1" stopColor="#b8d9d5"/></linearGradient></defs><circle cx="32" cy="32" r="31" fill={`url(#${id}-male-bg)`}/><path d="M8 63c1-13 8-20 18-22h12c10 2 17 9 18 22" fill="#4c9878"/><path d="m23 41 9 8 9-8 4 5-6 17H25l-6-17Z" fill="#e6f3ee"/><ellipse cx="32" cy="29" rx="15" ry="18" fill="#f2c5a7"/><path d="M17 26C15 12 23 7 33 7c11 0 17 7 15 19-6-3-10-8-12-13-5 7-11 10-19 13Z" fill="#354b45"/><path d="m18 27-2 10 5-3m25-7 2 10-5-3" fill="#354b45"/><path d="M25 30h1m12 0h1" stroke="#493832" strokeWidth="2" strokeLinecap="round"/><path d="M28 38q4 3 8 0" fill="none" stroke="#a9585d" strokeWidth="1.6" strokeLinecap="round"/></svg>}
   </span>
 }
 
 function OverviewPage({ role, onNavigate }: { role: PreviewRole; onNavigate: (page: PreviewPage) => void }) {
   return <>
-    <section className="preview-welcome"><div><span className="preview-eyebrow">THEO DÕI TÀI CHÍNH CỦA GIA ĐÌNH</span><h1>Tổng quan tài chính</h1><p>Theo dõi công nợ Shopee và các khoản trả góp của bạn.</p></div><LotusArt /></section>
-    <section className="preview-debt-card" aria-labelledby="preview-debt-title"><div className="preview-debt-copy"><div className="preview-debt-title"><span className="preview-shopee-bag">S</span><span><h2 id="preview-debt-title">Công nợ Shopee</h2><p>Số tiền còn phải thanh toán</p></span></div><strong className="preview-debt-amount">{money(shopeeDebt)}</strong><span className="preview-due"><ReceiptText size={17} /> Đến hạn gần nhất: <b>25/01/2027</b></span></div><BagArt /></section>
+    <div className="preview-overview-hero"><section className="preview-welcome"><div><span className="preview-eyebrow">SEN VƯỜN · QUẢN LÝ TÀI CHÍNH</span><h1>Tổng quan tài chính</h1><p>Theo dõi công nợ Shopee &amp; trả góp của bạn</p></div><LotusArt /></section>
+    <section className="preview-debt-card" aria-labelledby="preview-debt-title"><div className="preview-debt-copy"><div className="preview-debt-title"><span className="preview-shopee-bag" aria-hidden="true"><svg viewBox="0 0 70 68"><path d="M19 21v-7a16 16 0 0 1 32 0v7" fill="none" stroke="#d74429" strokeWidth="6" strokeLinecap="round"/><path d="M5 20h60l-5 46H10Z" fill="#f45b39"/><path d="M12 27h46l-5 34H17Z" fill="#ed4d2d"/><text x="35" y="52" textAnchor="middle" fill="#fff" fontFamily="Arial,sans-serif" fontSize="31" fontWeight="600">S</text></svg></span><span><h2 id="preview-debt-title">Công nợ Shopee</h2><p>Số tiền còn phải thanh toán</p></span></div><strong className="preview-debt-amount">{money(shopeeDebt)}</strong><span className="preview-due"><ReceiptText size={17} /> Đến hạn gần nhất: <b>25/01/2027</b></span></div><BagArt /></section></div>
     <section className="preview-section"><header className="preview-section-heading"><div><span className="preview-eyebrow">KẾ HOẠCH THANH TOÁN</span><h2>Tiến độ trả góp</h2></div><button type="button" className="preview-see-all" onClick={() => onNavigate('installments')}>Xem tất cả <ChevronRight size={18} /></button></header><div className="preview-plan-grid">{plans.filter(plan => plan.total > plan.paid).map(plan => <PlanCard key={plan.name} plan={plan} />)}</div></section>
-    <section className="preview-cycle"><span className="preview-cycle-icon"><ReceiptText size={23} /></span><span><small>Kỳ hiện tại</small><strong>12.2026 (21/11/2026 – 20/12/2026)</strong><span>Giao dịch và lịch sử được tổng hợp theo kỳ.</span></span></section>
+    <section className="preview-cycle"><span className="preview-cycle-icon"><ReceiptText size={23} /></span><span className="preview-cycle-copy"><small>Kỳ hiện tại</small><strong>12.2026 (21/11/2026 – 20/12/2026)</strong><span>Giao dịch và lịch sử được tổng hợp theo kỳ.</span></span><LotusArt className="preview-lotus-art preview-lotus-art--cycle" /></section>
     {role === 'admin' && <div className="preview-overview-actions"><button type="button" onClick={() => onNavigate('orders')}><Package size={18} /> Quản Lý Đơn Hàng</button><button type="button" onClick={() => onNavigate('reports')}><BarChart3 size={18} /> Quản Lý Báo Cáo</button></div>}
   </>
 }
@@ -287,36 +294,42 @@ function PageScaffold({ title, subtitle, icon, children }: { title: string; subt
 
 function Metric({ label, value }: { label: string; value: string }) { return <div className="preview-metric"><small>{label}</small><strong>{value}</strong></div> }
 
-function LotusArt() {
-  return <svg className="preview-lotus-art" viewBox="0 0 360 150" aria-hidden="true">
+function LotusArt({ className = 'preview-lotus-art' }: { className?: string }) {
+  const id = useId().replace(/:/g, '')
+  return <svg className={className} viewBox="0 0 360 150" aria-hidden="true">
     <defs>
-      <linearGradient id="lotus-water" x1="0" x2="1" y1="0" y2="1"><stop stopColor="#e7fbf1"/><stop offset=".52" stopColor="#a9e6cf"/><stop offset="1" stopColor="#69c6ab"/></linearGradient>
-      <linearGradient id="lotus-petal" x1="0" x2=".8" y1="0" y2="1"><stop stopColor="#fffafd"/><stop offset=".48" stopColor="#ffc7d9"/><stop offset="1" stopColor="#e86e9b"/></linearGradient>
-      <linearGradient id="lotus-leaf" x1="0" x2="1" y1="0" y2="1"><stop stopColor="#b3e69a"/><stop offset=".5" stopColor="#62bc7b"/><stop offset="1" stopColor="#21835d"/></linearGradient>
+      <linearGradient id={`${id}-lotus-water`} x1="0" x2="1" y1="0" y2="1"><stop stopColor="#e7fbf1"/><stop offset=".52" stopColor="#a9e6cf"/><stop offset="1" stopColor="#69c6ab"/></linearGradient>
+      <linearGradient id={`${id}-lotus-petal`} x1="0" x2=".8" y1="0" y2="1"><stop stopColor="#fffafd"/><stop offset=".48" stopColor="#ffc7d9"/><stop offset="1" stopColor="#e86e9b"/></linearGradient>
+      <linearGradient id={`${id}-lotus-leaf`} x1="0" x2="1" y1="0" y2="1"><stop stopColor="#b3e69a"/><stop offset=".5" stopColor="#62bc7b"/><stop offset="1" stopColor="#21835d"/></linearGradient>
     </defs>
-    <path d="M0 116c48-21 91-26 139-5 57-42 116-47 221-13v52H0Z" fill="url(#lotus-water)"/>
+    <path d="M0 116c48-21 91-26 139-5 57-42 116-47 221-13v52H0Z" fill={`url(#${id}-lotus-water)`}/>
     <path d="M0 104c41-14 75-13 110-1m84-17c42-17 84-16 132-1" fill="none" stroke="#72b985" strokeWidth="13" strokeLinecap="round" opacity=".2"/>
     <path d="M-10 130c43-13 86-10 130 3m34-10c46-17 100-15 149 1m7-14c20-6 40-5 62 2" fill="none" stroke="#f2fffa" strokeWidth="2" opacity=".78"/>
     <path d="M8 142c26-7 53-7 82 0m30-9c21-5 43-4 64 2m105 7c21-7 41-6 62 1" fill="none" stroke="#fff" strokeWidth="1.4" opacity=".72"/>
     <ellipse cx="273" cy="133" rx="42" ry="5" fill="#fff" opacity=".28"/><ellipse cx="183" cy="135" rx="39" ry="4" fill="#fff" opacity=".42"/>
-    <path d="M48 124c35-28 70-28 103 0-35 26-69 26-103 0Zm115 2c34-31 70-32 108-5-34 29-69 31-108 5Z" fill="url(#lotus-leaf)"/>
+    <path d="M48 124c35-28 70-28 103 0-35 26-69 26-103 0Zm115 2c34-31 70-32 108-5-34 29-69 31-108 5Z" fill={`url(#${id}-lotus-leaf)`}/>
     <path d="M128 124 72 116m78 10 64-14m-34 12 71-2" stroke="#d8f3c9" strokeWidth="1.8" opacity=".9"/>
-    <path d="M217 125c-19-27-44-42-73-44 11 31 35 48 73 44Zm-1 1c29-31 62-43 98-34-19 32-51 45-98 34Z" fill="url(#lotus-leaf)"/>
+    <path d="M217 125c-19-27-44-42-73-44 11 31 35 48 73 44Zm-1 1c29-31 62-43 98-34-19 32-51 45-98 34Z" fill={`url(#${id}-lotus-leaf)`}/>
     <path d="M220 124c-8-11-13-25-14-39m9 40 51-28m30 1 9 24" fill="none" stroke="#daf3d5" strokeWidth="1.5" opacity=".92"/>
-    <path d="M243 91c-25-22-31-47-19-73 28 13 39 35 19 73Zm4-2c-9-36 2-62 28-80 18 29 10 54-28 80Zm2 3c14-37 39-53 72-50-5 34-27 51-72 50Zm-4-1c-34-14-47-38-38-68 31 8 46 29 38 68Z" fill="url(#lotus-petal)" stroke="#fff8fb" strokeWidth="1.4"/>
+    <path d="M243 91c-25-22-31-47-19-73 28 13 39 35 19 73Zm4-2c-9-36 2-62 28-80 18 29 10 54-28 80Zm2 3c14-37 39-53 72-50-5 34-27 51-72 50Zm-4-1c-34-14-47-38-38-68 31 8 46 29 38 68Z" fill={`url(#${id}-lotus-petal)`} stroke="#fff8fb" strokeWidth="1.4"/>
     <path d="M248 91c-9-20-7-39 1-59 11 19 12 39-1 59Z" fill="#f5a7c0"/><circle cx="247" cy="83" r="8" fill="#f6ba49"/><circle cx="244" cy="81" r="2" fill="#fff2b4"/><circle cx="251" cy="84" r="2" fill="#fff2b4"/>
     <path d="M250 103c-4 13-5 22-4 34" fill="none" stroke="#3c9b68" strokeWidth="4" strokeLinecap="round"/>
-    <g transform="translate(143 105) scale(.43)"><path d="M0 0c-22-20-25-41-14-61 22 10 30 28 14 61Zm2-2c-6-28 2-49 22-63 13 23 8 43-22 63Zm2 3c12-29 31-42 57-39-4 27-22 41-57 39Zm-5 0c-28-11-38-30-30-54 25 6 37 23 30 54Z" fill="url(#lotus-petal)" stroke="#fff8fb" strokeWidth="2"/><circle cx="5" cy="-4" r="7" fill="#f6ba49"/><path d="M4 8v30" stroke="#3c9b68" strokeWidth="5" strokeLinecap="round"/></g>
+    <g transform="translate(143 105) scale(.43)"><path d="M0 0c-22-20-25-41-14-61 22 10 30 28 14 61Zm2-2c-6-28 2-49 22-63 13 23 8 43-22 63Zm2 3c12-29 31-42 57-39-4 27-22 41-57 39Zm-5 0c-28-11-38-30-30-54 25 6 37 23 30 54Z" fill={`url(#${id}-lotus-petal)`} stroke="#fff8fb" strokeWidth="2"/><circle cx="5" cy="-4" r="7" fill="#f6ba49"/><path d="M4 8v30" stroke="#3c9b68" strokeWidth="5" strokeLinecap="round"/></g>
     <path d="M18 134c12-4 28-4 42 0m101 5c13-4 28-4 41 0m95-10c11-3 22-3 34 0" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" opacity=".82"/>
   </svg>
 }
 
 function BagArt() {
-  return <svg className="preview-bag-art" viewBox="0 0 190 180" aria-hidden="true"><defs><linearGradient id="bag-front" x1="0" x2="1" y1="0" y2="1"><stop stopColor="#ffb9cf"/><stop offset=".55" stopColor="#ed7fa4"/><stop offset="1" stopColor="#da5b88"/></linearGradient><linearGradient id="bag-handle" x1="0" x2="1"><stop stopColor="#fce1eb"/><stop offset="1" stopColor="#d94e80"/></linearGradient></defs><ellipse cx="98" cy="158" rx="59" ry="10" fill="#b74d77" opacity=".14"/><path d="M61 67c1-33 12-51 35-51s34 18 35 51" fill="none" stroke="url(#bag-handle)" strokeWidth="10" strokeLinecap="round"/><path d="M38 52h118l-8 104H47Z" fill="#f1a1ba"/><path d="m47 61 99-1-7 91-91 1Z" fill="url(#bag-front)"/><path d="M49 64 58 63l-7 86h-5Z" fill="#fff" opacity=".32"/><path d="M141 62h7l-7 89-7 1Z" fill="#bb4876" opacity=".2"/><text x="95" y="126" textAnchor="middle" fill="#fff" fontSize="68" fontFamily="Georgia,serif" fontWeight="700">S</text><path d="m24 39 12-10m-7 34-17-3m144-20 14-10m-9 39 16-2" stroke="#ec75a0" strokeWidth="4" strokeLinecap="round"/><path d="M28 91c7-7 9-16 8-25" fill="none" stroke="#fff" strokeWidth="3" opacity=".65" strokeLinecap="round"/></svg>
+  const id = useId().replace(/:/g, '')
+  return <svg className="preview-bag-art" viewBox="0 0 190 180" aria-hidden="true"><defs><linearGradient id={`${id}-bag-front`} x1="0" x2="1" y1="0" y2="1"><stop stopColor="#ffb9cf"/><stop offset=".55" stopColor="#ed7fa4"/><stop offset="1" stopColor="#da5b88"/></linearGradient><linearGradient id={`${id}-bag-handle`} x1="0" x2="1"><stop stopColor="#fce1eb"/><stop offset="1" stopColor="#d94e80"/></linearGradient></defs><ellipse cx="98" cy="158" rx="59" ry="10" fill="#b74d77" opacity=".14"/><path d="M61 67c1-33 12-51 35-51s34 18 35 51" fill="none" stroke={`url(#${id}-bag-handle)`} strokeWidth="10" strokeLinecap="round"/><path d="M38 52h118l-8 104H47Z" fill="#f1a1ba"/><path d="m47 61 99-1-7 91-91 1Z" fill={`url(#${id}-bag-front)`}/><path d="M49 64 58 63l-7 86h-5Z" fill="#fff" opacity=".32"/><path d="M141 62h7l-7 89-7 1Z" fill="#bb4876" opacity=".2"/><text x="95" y="126" textAnchor="middle" fill="#fff" fontSize="68" fontFamily="Georgia,serif" fontWeight="700">S</text><path d="m24 39 12-10m-7 34-17-3m144-20 14-10m-9 39 16-2" stroke="#ec75a0" strokeWidth="4" strokeLinecap="round"/><path d="M28 91c7-7 9-16 8-25" fill="none" stroke="#fff" strokeWidth="3" opacity=".65" strokeLinecap="round"/></svg>
+}
+
+const previewProductPhotos: Record<string, string> = {
+  headphones: headphonesPhoto,
+  watch: watchPhoto,
+  tablet: tabletPhoto,
 }
 
 function ProductArt({ kind }: { kind: string }) {
-  if (kind === 'headphones') return <svg viewBox="0 0 120 100" aria-hidden="true"><defs><linearGradient id="headphone-band" x1="0" x2="1" y1="0" y2="1"><stop stopColor="#f5dce5"/><stop offset=".52" stopColor="#bc6f91"/><stop offset="1" stopColor="#efb0c4"/></linearGradient><linearGradient id="headphone-pad" x1="0" x2="1"><stop stopColor="#fff"/><stop offset="1" stopColor="#dfa0b7"/></linearGradient></defs><ellipse cx="60" cy="88" rx="39" ry="6" fill="#c77d98" opacity=".18"/><path d="M27 57v-11a33 33 0 0 1 66 0v11" fill="none" stroke="url(#headphone-band)" strokeWidth="13" strokeLinecap="round"/><path d="M31 53v-7a29 29 0 0 1 58 0v7" fill="none" stroke="#fff5f8" strokeWidth="3" strokeLinecap="round"/><rect x="16" y="48" width="26" height="40" rx="11" fill="#e79db7"/><rect x="78" y="48" width="26" height="40" rx="11" fill="#d987a5"/><rect x="20" y="53" width="17" height="29" rx="8" fill="url(#headphone-pad)"/><rect x="83" y="53" width="17" height="29" rx="8" fill="url(#headphone-pad)"/><path d="M43 24q17-16 34 0" fill="none" stroke="#fff" strokeWidth="2.5" opacity=".8" strokeLinecap="round"/></svg>
-  if (kind === 'watch') return <svg viewBox="0 0 120 100" aria-hidden="true"><defs><linearGradient id="watch-strap" x1="0" x2="1"><stop stopColor="#f8d8e4"/><stop offset="1" stopColor="#d681a1"/></linearGradient></defs><ellipse cx="60" cy="89" rx="25" ry="5" fill="#c77d98" opacity=".18"/><path d="M48 6h24l8 24H40Zm-8 64h40l-8 24H48Z" fill="url(#watch-strap)"/><path d="M50 13h20m-25 66h30" stroke="#fff" strokeWidth="2" opacity=".7"/><rect x="31" y="25" width="58" height="49" rx="14" fill="#f9fffB" stroke="#8cbd9f" strokeWidth="3.5"/><rect x="38" y="32" width="44" height="35" rx="9" fill="#d8f0e2"/><path d="M60 37v12l9 7" fill="none" stroke="#26774f" strokeWidth="3" strokeLinecap="round"/><circle cx="60" cy="50" r="4" fill="#ee8eac"/><path d="M43 38c3-3 5-4 8-4" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round"/></svg>
-  return <svg viewBox="0 0 120 100" aria-hidden="true"><defs><linearGradient id="tablet-case" x1="0" x2="1" y1="0" y2="1"><stop stopColor="#ffbfd2"/><stop offset="1" stopColor="#db7d9e"/></linearGradient></defs><ellipse cx="60" cy="87" rx="45" ry="5" fill="#58966f" opacity=".17"/><path d="M21 18c-3 0-5 2-5 5v52c0 3 2 5 5 5h77c3 0 5-2 5-5V23c0-3-2-5-5-5Z" fill="url(#tablet-case)"/><rect x="23" y="23" width="73" height="48" rx="4" fill="#e9f7ef"/><path d="M28 65c10-17 19-20 28-9 8-15 20-19 35-11v26H28Z" fill="#a2dbb5"/><path d="M50 66c7-15 15-23 25-25 4 13 1 24-9 31" fill="#f1a0bb"/><circle cx="61" cy="74" r="1.8" fill="#fff"/><path d="M12 82h96l-9 6H21Z" fill="#4d9b70"/></svg>
+  return <img className={`preview-product-photo preview-product-photo--${kind}`} src={previewProductPhotos[kind] ?? previewProductPhotos.tablet} alt="" aria-hidden="true" />
 }
