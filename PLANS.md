@@ -1,11 +1,19 @@
 # Implementation plan
 
-## v0.2.1 release pipeline — current status
+## v0.2.1 current release objective — 2026-12-06
 
-- [x] Create `release/production` from the deployed baseline `release/v0.2.0` commit `7b4dc562cc362a59e39c5fc5b51ed79f0a087205`. GitHub protection requires PRs and conversation resolution, enforces the rule for admins, and blocks force-push and deletion.
-- [ ] Merge the release-process documentation and workflow changes through a PR to `main`.
-- [ ] After the customer has reviewed the non-production candidate and authorized the production cutover, have the customer set Vercel's Production Branch to `release/production`. Do not switch it or deploy Production before that authorization.
-- [ ] For v0.2.1, require full `build-and-e2e` on every personal-branch-to-`main` PR. Do not run full E2E when creating `release/v0.2.1` or promoting it to `release/production`; those steps must preserve the tested `main` tree unchanged.
+- [x] Implement Admin Gmail report delivery in the candidate: JWT-verified Edge Function, server-side report assembly and stale-preview guard, role-bound separate recipients, UUID duplicate protection, and 90-day role-only log. Sender is the Admin's own Gmail account, confirmed by the customer. See `docs/report-email-setup.md`.
+- [x] Align release metadata with v0.2.1 in `package.json` and the app footer; assert the displayed version in desktop/mobile E2E.
+- [x] Reconstruct CHANGELOG history for deployed v0.1.0–v0.1.2 from their release branches and successful GitHub Pages deployment runs; mark that no tags exist for those historical versions.
+- [x] **Scope decision:** v0.2.1 supports manual entry and local screenshot OCR with Admin review; a Shopee URL is reference-only. Automatic extraction from the buyer link is deferred to a future version and does not block this release. Do not use private `/api/v4` endpoints, cookies, scraping, or unofficial MCP/API access.
+- [x] Create and protect `release/production` from the deployed v0.2.0 baseline. Merge the release-branch/E2E policy through PR #76 into `main`; see `docs/release-process.md`. Customer screenshot confirms the Vercel Production Branch is now saved as exactly `release/production`; the redeploy prompt has not been triggered. No v0.2.1 Production deployment is authorized.
+- [ ] Complete independent security review and hosted lower-environment checks before enabling report mail. The P1 shared GitHub Pages origin remains until Production is moved to Vercel and Pages retired. Local snapshot/role checks passed; hosted Supabase Auth/RLS/Cron/function behavior is not verified. The prior multi-query snapshot and send-only retention weaknesses are mitigated in the candidate by one MVCC snapshot and daily Cron cleanup, but still need independent review.
+- [ ] Configure OAuth in the Admin-owned Google Personal mode app and Supabase Function Secrets after customer preview/review; verify Admin identity and actual delivery to Admin and Bé Lin in an isolated lower environment. No OAuth credentials/secrets exist; the local function safely returns `not_configured` and has sent no email.
+- [x] Exact-head Quality Checks passed for PR #75 at `d0bc43b4f6b3c66c31bf0d6c0245be76a325d0dd` in run [#47640127288](https://github.com/kietdt99/shopeelin-application/actions/runs/47640127288): bundle and full E2E job succeeded (690 passed, 30 skipped, 0 failed / 720); Vercel and Preview Comments passed. PR #75 remains draft with no submitted review. Any follow-up commit, including the candidate-evidence documentation refresh, requires fresh exact-head CI before merge.
+- [x] Merge the release-process documentation and workflow changes through PR #76 into `main`; details are in `docs/release-process.md`.
+- [x] For v0.2.1, require full `build-and-e2e` on every personal-branch-to-`main` PR. Do not rerun full E2E when creating `release/v0.2.1` or promoting it to `release/production` if each step preserves the exact tested tree.
+- [x] Customer configured and saved Vercel Production Branch as `release/production`; the redeploy prompt remains pending.
+- [ ] After the customer has reviewed the Non-prod candidate and given fresh explicit authorization, deploy the approved candidate to Vercel Production and complete the authorized production smoke checks.
 - [ ] After Vercel Production is configured, revisit the previously requested test-impact-selection optimization without weakening the currently required full E2E check for PRs into `main`.
 
 ## v0.1.4 planned

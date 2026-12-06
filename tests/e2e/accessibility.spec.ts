@@ -23,7 +23,9 @@ async function collectAccessibilityViolations(page: Page, surface: string): Prom
     }))
 }
 
-test('Login and authenticated application surfaces pass automated accessibility checks', async ({ page }) => {
+test('Login and authenticated application surfaces pass automated accessibility checks', async ({ page }, testInfo) => {
+  // This test runs seven full axe scans; allow time when it shares workers with mobile OCR/QR tests.
+  testInfo.setTimeout(60_000)
   const findings: AccessibilityFinding[] = []
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Chọn Tài Khoản' })).toBeVisible()
@@ -33,16 +35,16 @@ test('Login and authenticated application surfaces pass automated accessibility 
   await signIn(page, 'admin')
   findings.push(...await collectAccessibilityViolations(page, 'Admin overview'))
 
-  await page.getByRole('button', { name: 'Đơn Hàng' }).click()
+  await page.locator('.sidebar').getByRole('button', { name: 'Đơn Hàng' }).click()
   await expect(page.getByRole('heading', { name: 'Đơn hàng' })).toBeVisible()
   findings.push(...await collectAccessibilityViolations(page, 'Admin orders'))
 
-  await page.getByRole('button', { name: 'Trả Góp' }).click()
+  await page.locator('.sidebar').getByRole('button', { name: 'Trả Góp' }).click()
   await expect(page.getByRole('heading', { name: 'Trả Góp' })).toBeVisible()
   findings.push(...await collectAccessibilityViolations(page, 'Admin installments'))
 
   await page.getByRole('button', { name: 'Báo Cáo' }).click()
-  await expect(page.getByRole('heading', { name: 'Báo cáo kỳ' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Báo Cáo', exact: true })).toBeVisible()
   findings.push(...await collectAccessibilityViolations(page, 'Admin reports'))
 
   await page.getByRole('button', { name: 'Tài Khoản' }).click()
@@ -76,7 +78,7 @@ test('Viewer payment and order surfaces pass automated accessibility checks', as
   findings.push(...await collectAccessibilityViolations(page, 'Viewer payment dialog'))
   await page.getByRole('button', { name: 'Đóng' }).click()
 
-  await page.getByRole('button', { name: 'Đơn Hàng' }).click()
+  await page.locator('.sidebar').getByRole('button', { name: 'Đơn Hàng' }).click()
   await expect(page.getByRole('heading', { name: 'Đơn hàng' })).toBeVisible()
   findings.push(...await collectAccessibilityViolations(page, 'Viewer orders'))
   expect(findings.map(({ surface, id, impact, help, targets, failureSummaries }) => `${surface}: ${id} (${impact}) — ${help}; selector ${targets.join(', ')}; ${failureSummaries.join(' | ')}`), 'WCAG 2.1 A/AA violations by UI surface').toEqual([])

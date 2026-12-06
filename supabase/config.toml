@@ -13,3 +13,6 @@ otp_expiry = 300
 
 [functions.admin-reset-password-link]
 verify_jwt = true
+
+[functions.send-report]
+verify_jwt = true

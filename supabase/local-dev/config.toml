@@ -15,6 +15,9 @@ major_version = 17
 [db.seed]
 enabled = false
 
+[functions.send-report]
+verify_jwt = true
+
 [studio]
 enabled = true
 port = 54323

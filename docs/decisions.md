@@ -201,6 +201,42 @@ Use **Ngày Giao** for the Admin Add Order date field as requested, and keep Add
 
 **Source:** Customer direction, approved by PM for v0.2.1: Viewer does not use Reports; preserve Admin Reports. Remove Reports from Viewer navigation and Overview detail links. A Viewer who enters `?tab=reports` directly, refreshes on that URL, or reaches it through browser history is routed to Orders and the URL is normalized to the Orders tab. Admin Report access and behavior remain unchanged. Keep billing-cycle context reachable through the existing Orders cycle filter/date range and per-plan contribution history through Installments; do not add a replacement Viewer report summary in this scope.
 
+## 2026-12-05 — Direct Viewer navigation and Sen Vườn identity
+
+**Source:** Customer's explicit correction and selected logo sample. Remove the “Xem chi tiết” dropdown/disclosure; show Orders and Trả Góp as direct Viewer navigation items. Preserve Overview, allowed-tab URL/history behavior, and the Viewer Reports redirect. Use the selected Sen Vườn lotus mark as the ShopeeLin identity, set the document/tab title to “ShopeeLin”, and provide a simplified favicon that remains recognizable at 16 px. This approves the selected logo direction and app title; it does not by itself approve a full app-wide palette replacement.
+
+## 2026-12-05 — New Report design review gate
+
+**Source:** Customer requested the Admin Reports tab to preview the email content and a send-confirmation popup; customer also asked for a designer mockup before development. A static desktop/mobile concept is available for review and is not application behavior; all displayed data is illustrative, and no email has been sent. Wait for customer review of that mockup before changing the Admin Reports page, removing Excel/PDF controls, or implementing email delivery. Provider selection, recipient addresses, authorization/privacy and send/error semantics remain separate technical decisions before real mail delivery.
+
+## 2026-12-05 — New Report UI approval
+
+**Source:** Customer reviewed the revised desktop/mobile New Report concept and approved UI development. Replace the Admin Reports content with a live-data email preview: show the existing Shopee outstanding total and outstanding amount per cycle, newest cycle first; show installment plans that still have a balance with total/paid/remaining and a progress bar; label the data refresh time; link to ShopeeLin instead of including a QR. Keep the separate Admin Reports tab and remove Excel/PDF export controls. Preserve cycle close/reopen access in a collapsed utility section. The “Gửi Báo Cáo” confirmation is UI only: until a provider, sender/domain, recipient source, server authorization, duplicate-send/error handling, and send-log retention are reviewed and implemented, confirmation must clearly say no email will be sent. This approval does not authorize a live send, provider integration, or email transmission.
+
+## 2026-12-06 — New Report confirmation mockup approval
+
+**Source:** Customer approved the recipient-toggle confirmation popup mockup. Implement its approved interaction with Admin and Viewer role toggles both enabled by default in every environment, allow selection only through those role-bound destinations, and show selected roles in the confirmation. UI implementation is recorded in `f4c6999` on `feature/v021-report-recipients`; focused E2E is pending/re-running. This design approval does not authorize or configure email delivery: the UI must continue to state that no email will be sent until provider, sender, secrets, authorization, duplicate-send/error handling, and retention are implemented and reviewed.
+
+## 2026-12-06 — New Report sender and delivery
+
+**Source:** Customer chose to send mail from the Admin's email. Use the Admin's own Gmail account through the Gmail API; a custom sending domain is not required. OAuth is authorized once by Admin and requests only `openid`, `email`, and `gmail.send`; verify the returned email identity matches the authenticated Admin profile. Do not read the inbox or accept arbitrary From/To addresses. Admin and Bé Lin role toggles remain on by default in every environment; a selected Viewer maps only to Bé Lin, not the Viewer test alias. Send separate emails to preserve recipient privacy. Generate report content server-side, compare it to the visible snapshot and reject stale/mismatched previews, require confirmation, and persist only a UUID, role names, status, safe error code, and timestamps for 90 days. Repeated request UUIDs never resend. OAuth secrets stay in Supabase Function Secrets. No live send or hosted migration/function deployment occurs until the independent database/security review and approved deployment path are complete. Current implementation and setup instructions are on `feature/v021-report-email`.
+
+## 2026-12-06 — v0.2.1 buyer-order link requirement reaffirmed
+
+**Source:** Current release goal supersedes the earlier 2026-12-05 decision to defer buyer-link fetching. Shopee URL extraction is P0 and blocks v0.2.1. Admin must be able to paste a buyer order link, review/edit extracted order data, and save only after confirmation. Local screenshot OCR remains the fallback. The official Shopee Open Platform `get_order_detail` is seller/shop-authorized and does not establish buyer purchase-history access; no supported buyer API/MCP is verified. Do not use the private `/api/v4` endpoint, browser cookies, or scraping. If no official buyer access path can be verified, report the blocker and do not mark release ready.
+
+## 2026-12-06 — Defer buyer-link extraction from v0.2.1 (superseded)
+
+**Source:** Customer clarified that the Shopee-link auto-extraction feature should be excluded from v0.2.1 rather than holding the whole version. This supersedes the preceding same-day release-blocker decision for v0.2.1 scope. Keep the current manual/local-OCR Add Order flow, with Admin review, in this release. Track buyer-link extraction as a separate future feature; no unsupported API, browser cookies, or scraping may be used.
+
+## 2026-12-06 — Reinstate buyer-link extraction as a v0.2.1 P0 gate
+
+**Source:** The active release goal supersedes the preceding scope deferral. Admin must be able to paste a Shopee buyer-order link, review/edit the extracted details, and save only after confirmation. Local screenshot OCR is a fallback, not a replacement for link extraction. The current candidate does not perform buyer-link lookup, and the official seller-side order API does not establish access to buyer purchase history. Do not use private endpoints, cookies, or scraping. Until an officially supported buyer-order access path is verified and the flow is implemented and tested, v0.2.1 is blocked from release.
+
+## 2026-12-06 — Defer buyer-link extraction from v0.2.1 (latest customer decision)
+
+**Source:** Customer confirmed the current approach is manual entry and OCR with Admin review; a Shopee URL is attached as reference only. Automatic extraction from buyer links is deferred to a future version and is not a v0.2.1 release gate. This supersedes the same-day decision above that made buyer-link extraction a P0 release blocker. Do not use private endpoints, cookies, scraping, or unsupported MCP/API access.
+
 ## 2026-12-03 — v0.2.0 release authorization
 
 The customer authorized the v0.2.0 production release and explicitly said not to wait for another confirmation during this release. This authorizes deployment when release gates pass; it does not waive migration safety, QA, security verification, or production smoke requirements.
