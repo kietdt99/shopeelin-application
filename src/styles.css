@@ -1306,6 +1306,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
   .overview-debt-card > button { grid-column: 1 / -1; width: 100%; }
   .overview-current-cycle { grid-template-columns: 42px minmax(0,1fr); padding: 14px; }
   .overview-cycle-icon { width: 40px; height: 40px; }
+}
 /* Sen Vườn installment management and per-plan QR surfaces. */
 .installments-page { --installment-forest: #07583f; --installment-green: #147a56; --installment-green-soft: #e4f5ec; --installment-pink: #bd3e7a; --installment-pink-dark: #793251; --installment-pink-soft: #fff0f6; }
 .installments-page-heading { align-items: flex-end; gap: 18px; }
