@@ -233,6 +233,10 @@ Use **Ngày Giao** for the Admin Add Order date field as requested, and keep Add
 
 **Source:** The active release goal supersedes the preceding scope deferral. Admin must be able to paste a Shopee buyer-order link, review/edit the extracted details, and save only after confirmation. Local screenshot OCR is a fallback, not a replacement for link extraction. The current candidate does not perform buyer-link lookup, and the official seller-side order API does not establish access to buyer purchase history. Do not use private endpoints, cookies, or scraping. Until an officially supported buyer-order access path is verified and the flow is implemented and tested, v0.2.1 is blocked from release.
 
+## 2026-12-06 — Defer buyer-link extraction from v0.2.1 (latest customer decision)
+
+**Source:** Customer confirmed the current approach is manual entry and OCR with Admin review; a Shopee URL is attached as reference only. Automatic extraction from buyer links is deferred to a future version and is not a v0.2.1 release gate. This supersedes the same-day decision above that made buyer-link extraction a P0 release blocker. Do not use private endpoints, cookies, scraping, or unsupported MCP/API access.
+
 ## 2026-12-03 — v0.2.0 release authorization
 
 The customer authorized the v0.2.0 production release and explicitly said not to wait for another confirmation during this release. This authorizes deployment when release gates pass; it does not waive migration safety, QA, security verification, or production smoke requirements.
