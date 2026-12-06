@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from 'react'
 import {
-  BarChart3, Check, ChevronRight, CreditCard, House, LogOut, Menu, Package,
+  BarChart3, Check, ChevronRight, CreditCard, Crown, House, LogOut, Menu, Package,
   QrCode, ReceiptText, Users, Wallet, X,
 } from 'lucide-react'
 import headphonesPhoto from './assets/design-preview/headphones.jpg'
@@ -160,7 +160,7 @@ export function LocalDesignPreview() {
 
       <header className="preview-mobile-header">
         <button type="button" className="preview-brand" aria-label="ShopeeLin - Tổng Quan" onClick={() => navigate('overview')}><BrandLogo size="compact" /></button>
-        <div className="preview-mobile-identity"><Avatar face={currentPerson.face} name={currentPerson.name} /><span><strong>{currentPerson.name}</strong><small>{currentPerson.role}</small></span></div>
+        <div className="preview-mobile-identity"><Avatar face={currentPerson.face} name={currentPerson.name} /><span><strong>{currentPerson.name}</strong><small className="preview-profile-role"><Crown size={11} aria-hidden="true" />{currentPerson.role}</small></span></div>
         <button ref={triggerRef} type="button" className="preview-menu-trigger" aria-label="Mở menu điều hướng" aria-haspopup="dialog" aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)}><Menu size={24} /></button>
       </header>
 
@@ -194,7 +194,7 @@ function PreviewNav({ items, page, onNavigate, role }: { items: typeof navItems;
 }
 
 function ProfilePanel({ person, compact = false }: { person: typeof people.admin; compact?: boolean }) {
-  return <div className={`preview-profile${compact ? ' preview-profile--compact' : ''}`}><Avatar face={person.face} name={person.name} /><span><strong>{person.name}</strong><small>{person.role}</small></span></div>
+  return <div className={`preview-profile${compact ? ' preview-profile--compact' : ''}`}><Avatar face={person.face} name={person.name} /><span><strong>{person.name}</strong><small className="preview-profile-role"><Crown size={12} aria-hidden="true" />{person.role}</small></span></div>
 }
 
 function Avatar({ face, name }: { face: string; name: string }) {
@@ -222,7 +222,7 @@ function OverviewPage({ role, onNavigate }: { role: PreviewRole; onNavigate: (pa
 
 function PlanCard({ plan }: { plan: typeof plans[number] }) {
   const percent = Math.round((plan.paid / plan.total) * 100)
-  return <article className="preview-plan-card"><div className="preview-product-art"><ProductArt kind={plan.kind} /></div><div className="preview-plan-info"><span className="preview-plan-status">Đang trả góp</span><h3>{plan.name}</h3><p>{money(plan.total)} <span>·</span> {plan.months}</p><div className="preview-progress-line"><span role="progressbar" aria-label={`Tiến độ trả góp ${plan.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-valuetext={`Đã trả ${percent} phần trăm`}><i style={{ width: `${percent}%` }} /></span><b>{plan.count}</b></div><div className="preview-plan-totals"><span>Đã trả: {money(plan.paid)}</span><span>Còn lại: {money(plan.total - plan.paid)}</span></div></div></article>
+  return <article className="preview-plan-card"><div className="preview-product-art"><ProductArt kind={plan.kind} /></div><div className="preview-plan-info"><div className="preview-plan-title-row"><h3>{plan.name}</h3><span className="preview-plan-status">Đang trả góp</span></div><p>{money(plan.total)} <span>·</span> {plan.months}</p><div className="preview-progress-line"><span role="progressbar" aria-label={`Tiến độ trả góp ${plan.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-valuetext={`Đã trả ${percent} phần trăm`}><i style={{ width: `${percent}%` }} /></span><b>{plan.count}</b></div><div className="preview-plan-totals"><span>Đã trả: {money(plan.paid)}</span><span>Còn lại: {money(plan.total - plan.paid)}</span></div></div></article>
 }
 
 function OrdersPage({ role }: { role: PreviewRole }) {

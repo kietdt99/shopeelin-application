@@ -443,7 +443,7 @@
 .preview-profile .preview-avatar { width: 66px; height: 66px; flex-basis: 66px; }
 .preview-profile > span:last-child { gap: 7px; }
 .preview-profile strong { font-size: 15px; }
-.preview-profile-role { justify-self: start; border-radius: 99px; padding: 4px 10px; color: #c92f68 !important; background: #ffe0ec; font-size: 11px !important; font-weight: 800; }
+.preview-profile-role { display: inline-flex; align-items: center; justify-self: start; gap: 4px; border-radius: 99px; padding: 4px 10px; color: #c92f68 !important; background: #ffe0ec; font-size: 11px !important; font-weight: 800; }
 .preview-version { margin-top: 15px; }
 .preview-content { display: grid; align-content: start; gap: 0; }
 .preview-safety-note { margin-bottom: 10px; border-color: #d8ebe0; background: rgba(255,255,255,.76); }
@@ -489,6 +489,7 @@
 .preview-cycle-icon { width: 48px; height: 48px; flex-basis: 48px; }
 .preview-cycle small { color: #687b71; font-size: 12px; }
 .preview-cycle strong { color: #253f32; font-size: 15px; }
+.preview-cycle-copy { display: grid; position: relative; z-index: 2; gap: 3px; min-width: 0; }
 .preview-cycle-copy > span { color: #71867a; font-size: 11px; }
 .preview-lotus-art--cycle { z-index: 0; right: -4px; bottom: -64px; width: 270px; height: 150px; opacity: .56; }
 .preview-overview-actions { margin-top: 13px; }
