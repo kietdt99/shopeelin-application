@@ -629,7 +629,22 @@ function PasswordSetup({ email, password, message, onPasswordChange, onSubmit }:
 
 function AccountsPanel({ accounts }: { accounts: Profile[] }) {
   const [resetting, setResetting] = useState<Profile | null>(null)
-  return <section className="content-stack"><div className="page-heading"><div><p className="eyebrow">Admin</p><h2>Quản Lý Tài Khoản</h2></div></div><p className="hint">Tạo liên kết dùng một lần để người dùng đặt mật khẩu mới. Liên kết không gửi email và hết hạn sau 5 phút.</p><section className="list-card">{accounts.length === 0 ? <p className="empty-state">Chưa có tài khoản nào.</p> : accounts.map((account) => <article className="account-row" key={account.id}><div className="order-details"><strong>{account.full_name}</strong><span>{account.email} · {account.role === 'admin' ? 'Admin' : 'Người Xem'}</span></div>{account.role === 'viewer' && <button className="secondary-button" onClick={() => setResetting(account)}>Đặt Lại Mật Khẩu</button>}</article>)}</section>{resetting && <RecoveryLinkDialog account={resetting} onClose={() => setResetting(null)} />}</section>
+  return <section className="content-stack accounts-page">
+    <div className="page-heading"><div><p className="eyebrow">Không gian Sen Vườn · Admin</p><h2>Quản Lý Tài Khoản</h2></div></div>
+    <section className="accounts-intro" aria-label="Công cụ quản lý tài khoản">
+      <span className="accounts-intro-mark"><img src={`${import.meta.env.BASE_URL}shopeelin-lotus.svg`} alt="" /></span>
+      <div><h3>Tài khoản ShopeeLin</h3><p>Quản lý quyền truy cập và hỗ trợ người dùng khôi phục mật khẩu an toàn.</p></div>
+      <span className="accounts-count">{accounts.length} tài khoản</span>
+    </section>
+    <p className="accounts-guidance">Liên kết khôi phục chỉ dùng một lần, không gửi qua email và hết hạn sau 5 phút. Hãy chia sẻ riêng cho đúng người dùng.</p>
+    <section className="accounts-list" aria-label="Danh sách tài khoản">
+      {accounts.length === 0 ? <p className="empty-state">Chưa có tài khoản nào.</p> : accounts.map((account) => <article className="account-row" key={account.id}>
+        <div className="account-identity"><span className={`account-avatar account-avatar--${account.role}`} aria-hidden="true">{account.full_name.trim().slice(0, 1).toLocaleUpperCase('vi')}</span><div className="account-identity-copy"><strong>{account.full_name}</strong><span>{account.email}</span></div></div>
+        <div className="account-row-actions"><span className={`account-role account-role--${account.role}`}>{account.role === 'admin' ? 'Quản trị viên' : 'Người xem'}</span>{account.role === 'viewer' && <button className="secondary-button" onClick={() => setResetting(account)}>Đặt Lại Mật Khẩu</button>}</div>
+      </article>)}
+    </section>
+    {resetting && <RecoveryLinkDialog account={resetting} onClose={() => setResetting(null)} />}
+  </section>
 }
 
 function PaymentSettingsPanel({ settings, currentImageUrl, plans, installmentQrStates, installmentQrNotes, onRefreshPlanQr, onSaved }: { settings: PaymentSettings; currentImageUrl: string; plans: InstallmentPlanWithQr[]; installmentQrStates: Record<string, InstallmentQrLoadState>; installmentQrNotes: Record<string, InstallmentQrNoteState>; onRefreshPlanQr: (planId: string) => Promise<string>; onSaved: () => Promise<void> }) {
@@ -780,8 +795,9 @@ function PaymentSettingsPanel({ settings, currentImageUrl, plans, installmentQrS
   }
 
   return <section className="content-stack payment-settings-panel">
-    <div className="page-heading"><div><p className="eyebrow">Admin</p><h2>Thiết Lập Thanh Toán</h2></div></div>
-    <section className="section-card">
+    <div className="page-heading"><div><p className="eyebrow">Không gian Sen Vườn · Admin</p><h2>Thiết Lập Thanh Toán</h2></div></div>
+    <section className="payment-settings-intro"><div><span className="payment-settings-kicker">Thanh Toán</span><h3>Thông tin nhận thanh toán</h3><p>Cập nhật ảnh QR chung và ghi chú dành cho Viewer.</p></div><img src={`${import.meta.env.BASE_URL}shopeelin-lotus.svg`} alt="" /></section>
+    <section className="section-card payment-settings-card">
       <form className="form-stack" onSubmit={saveSettings}>
         <label className="payment-image-label">Ảnh QR Thanh Toán<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void selectImage(event.target.files?.[0])} /></label>
         <p className="hint">Ảnh được hiển thị nguyên bản cho Viewer. Hệ thống chỉ kiểm tra định dạng, dung lượng và khả năng đọc tệp; không giải mã hay kiểm tra đích nhận tiền trong QR.</p>
@@ -844,7 +860,7 @@ function RecoveryLinkDialog({ account, onClose }: { account: Profile; onClose: (
     }
   }
 
-  return <Dialog title="Đặt Lại Mật Khẩu" onClose={onClose}><div className="form-stack"><p>Tài khoản: <strong>{account.full_name}</strong> · {account.email}</p>{!link && <><p className="hint">Tạo liên kết đặt lại mật khẩu dùng một lần. Liên kết không gửi email; hãy gửi riêng cho người dùng.</p><button className="primary-button" type="button" disabled={loading} onClick={() => void createLink()}>{loading ? 'Đang tạo liên kết…' : 'Tạo Liên Kết'}</button></>}{error && <p className="form-message">{error}</p>}{link && <><label>Liên Kết Khôi Phục<input readOnly value={link} onFocus={(event) => event.currentTarget.select()} /></label><div className="recovery-link-actions"><span className={remaining === 0 ? 'expired' : 'hint'}>{remaining === 0 ? 'Liên kết đã hết hạn' : `Hết hạn sau ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`}</span><button className="primary-button compact" type="button" disabled={remaining === 0} onClick={() => void copyLink()}>{copied ? 'Đã Sao Chép' : 'Sao Chép Liên Kết'}</button></div><p className="hint">Gửi liên kết riêng cho người dùng. Liên kết chỉ dùng một lần; khi mở, người dùng sẽ đặt mật khẩu mới. Đóng cửa sổ sẽ xóa liên kết khỏi ứng dụng.</p></>}</div></Dialog>
+  return <Dialog title="Đặt Lại Mật Khẩu" onClose={onClose} className="sen-dialog recovery-dialog"><div className="form-stack"><div className="recovery-account-summary"><span className="account-avatar account-avatar--viewer" aria-hidden="true">{account.full_name.trim().slice(0, 1).toLocaleUpperCase('vi')}</span><div><span>Tài khoản người xem</span><strong>{account.full_name}</strong><small>{account.email}</small></div></div>{!link && <><p className="hint">Tạo liên kết đặt lại mật khẩu dùng một lần. Liên kết không gửi email; hãy gửi riêng cho người dùng.</p><button className="primary-button" type="button" disabled={loading} onClick={() => void createLink()}>{loading ? 'Đang tạo liên kết…' : 'Tạo Liên Kết'}</button></>}{error && <p className="form-message">{error}</p>}{link && <><label>Liên Kết Khôi Phục<input readOnly value={link} onFocus={(event) => event.currentTarget.select()} /></label><div className="recovery-link-actions"><span className={remaining === 0 ? 'expired' : 'hint'}>{remaining === 0 ? 'Liên kết đã hết hạn' : `Hết hạn sau ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`}</span><button className="primary-button compact" type="button" disabled={remaining === 0} onClick={() => void copyLink()}>{copied ? 'Đã Sao Chép' : 'Sao Chép Liên Kết'}</button></div><p className="hint">Gửi liên kết riêng cho người dùng. Liên kết chỉ dùng một lần; khi mở, người dùng sẽ đặt mật khẩu mới. Đóng cửa sổ sẽ xóa liên kết khỏi ứng dụng.</p></>}</div></Dialog>
 }
 
 function DisplayNameDialog({ profile, onClose, onSaved }: { profile: Profile; onClose: () => void; onSaved: () => Promise<void> }) {
@@ -862,7 +878,7 @@ function DisplayNameDialog({ profile, onClose, onSaved }: { profile: Profile; on
     await onSaved()
     onClose()
   }
-  return <Dialog title="Hồ Sơ" onClose={onClose}><form className="form-stack" onSubmit={save}><ProfileAvatar userId={profile.id} avatarPath={avatarPath} displayName={displayName} onPathChange={setAvatarPath} /><label><span className="label-title"><span className="label-copy">Tên Hiển Thị</span><span className="required-marker" aria-hidden="true">*</span></span><input required aria-required="true" maxLength={50} value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></label><label>Email<input className="readonly-input" type="email" readOnly aria-readonly="true" value={profile.email} /></label>{error && <p className="form-message">{error}</p>}<button className="primary-button" type="submit" disabled={saving}>{saving ? 'Đang lưu…' : 'Lưu Thay Đổi'}</button></form></Dialog>
+  return <Dialog title="Hồ Sơ" onClose={onClose} className="sen-dialog profile-dialog"><form className="form-stack" onSubmit={save}><div className="profile-dialog-intro"><img src={`${import.meta.env.BASE_URL}shopeelin-lotus.svg`} alt="" /><span>Thông tin cá nhân</span></div><ProfileAvatar userId={profile.id} avatarPath={avatarPath} displayName={displayName} onPathChange={setAvatarPath} /><label><span className="label-title"><span className="label-copy">Tên Hiển Thị</span><span className="required-marker" aria-hidden="true">*</span></span><input required aria-required="true" maxLength={50} value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></label><label>Email<input className="readonly-input" type="email" readOnly aria-readonly="true" value={profile.email} /></label>{error && <p className="form-message">{error}</p>}<button className="primary-button" type="submit" disabled={saving}>{saving ? 'Đang lưu…' : 'Lưu Thay Đổi'}</button></form></Dialog>
 }
 
 function TabButton({ active, onClick, icon, label }: { active: boolean; onClick: () => void; icon: React.ReactNode; label: string }) {
@@ -2424,6 +2440,13 @@ function ReportsPanel({cycles,onUpdated}:{cycles:any[];onUpdated:()=>Promise<voi
     timeStyle: 'short',
     timeZone: 'Asia/Ho_Chi_Minh',
   }).format(new Date(reportSnapshot.timestamp)) : 'chưa tải được số liệu'
+  const reportSubjectDate = reportSnapshot ? new Intl.DateTimeFormat('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: 'Asia/Ho_Chi_Minh',
+  }).format(new Date(reportSnapshot.timestamp)) : 'DD/MM/YYYY'
+  const reportSubject = `ShopeeLin · Báo cáo dư nợ ${reportSubjectDate}`
   const appLink = new URL(window.location.href)
   appLink.searchParams.set('tab', 'installments')
   const clearSendRequestId = () => {
@@ -2556,7 +2579,8 @@ function ReportsPanel({cycles,onUpdated}:{cycles:any[];onUpdated:()=>Promise<voi
 
   return <>
     <section className="content-stack new-report-page">
-      <div className="page-heading"><div><p className="eyebrow">Admin · New Report</p><h2>Báo Cáo</h2></div></div>
+      <div className="page-heading"><div><p className="eyebrow">Không gian Sen Vườn · Admin</p><h2>Báo Cáo</h2></div></div>
+      <section className="report-intro"><div><span className="report-kicker">Báo cáo kỳ này</span><h3>Số liệu rõ ràng, gửi an tâm</h3><p>Xem trước chính xác nội dung thư và chọn người nhận trước khi gửi.</p></div><img src={`${import.meta.env.BASE_URL}shopeelin-lotus.svg`} alt="" /></section>
       <section className="new-report-shell" aria-label="Bản xem trước email báo cáo">
         <div className="new-report-meta">
           <div><span>Người nhận</span><strong>{selectedRecipients.length ? selectedRecipients.join(' · ') : 'Chưa chọn'}</strong></div>
@@ -2566,7 +2590,9 @@ function ReportsPanel({cycles,onUpdated}:{cycles:any[];onUpdated:()=>Promise<voi
           </button>
         </div>
         <article className="new-report-email">
-          <h3>ShopeeLin · Báo cáo dư nợ</h3>
+          <div className="new-report-email-brand"><img src={`${import.meta.env.BASE_URL}shopeelin-lotus.svg`} alt="" /><div><span>ShopeeLin</span><small>BÁO CÁO DƯ NỢ</small></div></div>
+          <div className="new-report-subject"><span>Tiêu đề email</span><strong>{reportSubject}</strong></div>
+          <h3 className="sr-only">{reportSubject}</h3>
           <p className="new-report-timestamp">Số liệu đã tải lúc {reportTimestamp}</p>
 
           <section className="new-report-shopee" aria-labelledby="report-shopee-heading">
