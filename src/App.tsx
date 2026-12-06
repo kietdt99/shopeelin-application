@@ -13,6 +13,7 @@ import { DebtSummaryCard } from './components/v020/DebtSummaryCard'
 import { DebtSummaryGrid } from './components/v020/DebtSummaryGrid'
 import { QrDialogShell, type QrDialogImageState } from './components/v020/QrDialogShell'
 import { BrandLogo } from './components/BrandLogo'
+import { SenVuonPortraitIllustration, SenVuonProductIllustration, type SenVuonProductKind } from './components/SenVuonIllustrations'
 import { decodeQrTransferNote, type QrTransferNoteResult } from './lib/qrTransferNote'
 import ocrWorkerAssetUrl from 'tesseract.js/dist/worker.min.js?url'
 import ocrCoreAssetUrl from 'tesseract.js-core/tesseract-core-lstm.wasm.js?url'
@@ -940,17 +941,14 @@ function SignedProfileAvatar({ profile, className }: { profile: Profile; classNa
     return () => { active = false }
   }, [profile.avatar_path])
 
-  if (avatarUrl) return <img className={className} src={avatarUrl} alt="" />
-  const male = profile.role === 'admin' || profile.full_name.trim().toLocaleLowerCase('vi') === 'tester quèn'
-  return <svg className={`${className} profile-avatar-fallback${male ? ' profile-avatar-fallback--male' : ' profile-avatar-fallback--female'}`} viewBox="0 0 96 96" role="img" aria-label={`Ảnh đại diện ${profile.full_name}`}>
-    <circle cx="48" cy="48" r="48" fill={male ? '#d9efe7' : '#fde7ef'} />
-    <path d="M17 92c2-19 14-29 31-29s29 10 31 29" fill={male ? '#287b59' : '#e97ca8'} />
-    {male
-      ? <><circle cx="48" cy="42" r="19" fill="#f1bf9d" /><path d="M28 39c0-17 9-26 21-26 11 0 19 8 19 24-6-5-11-11-14-15-5 8-14 13-26 17Z" fill="#263b39" /><path d="M39 45h3m12 0h3" stroke="#263b39" strokeWidth="2.4" strokeLinecap="round" /><path d="M42 54c4 3 8 3 12 0" fill="none" stroke="#ac6257" strokeWidth="2" strokeLinecap="round" /></>
-      : <><path d="M26 44c-4-18 4-32 22-32 19 0 27 15 22 34l-5 17H31Z" fill="#593b43" /><circle cx="48" cy="43" r="18" fill="#f2c4a9" /><path d="M30 38c3-17 31-18 36-1-8-2-16-7-21-13-4 7-9 11-15 14Z" fill="#593b43" /><path d="M39 45h3m12 0h3" stroke="#51383a" strokeWidth="2.2" strokeLinecap="round" /><path d="M42 54c4 3 8 3 12 0" fill="none" stroke="#bd6577" strokeWidth="2" strokeLinecap="round" /></>}
-  </svg>
+  const normalizedName = profile.full_name.trim().toLocaleLowerCase('vi')
+  const portraitKind = profile.role === 'admin' || normalizedName === 'tester quèn' ? 'male' : 'female'
+  return <span className={`signed-profile-avatar ${className}`}>
+    {avatarUrl
+      ? <img className="signed-profile-avatar__image" src={avatarUrl} alt="" />
+      : <SenVuonPortraitIllustration kind={portraitKind} />}
+  </span>
 }
-
 function ViewerAccountControl({ profile, onEdit, onSignOut }: { profile: Profile; onEdit: () => void; onSignOut: () => void }) {
   return <details className="viewer-account-control">
     <summary><SignedProfileAvatar profile={profile} className="viewer-account-avatar" /><span><strong>{profile.full_name}</strong><small>Viewer</small></span><ChevronDown size={16} aria-hidden="true" /></summary>
@@ -970,6 +968,8 @@ function ViewerNavigation({ tab, onNavigate }: { tab: Tab; onNavigate: (tab: Tab
 }
 
 function Overview({ outstanding, plans, installmentQrStates, installmentQrNotes, hasPaymentQr, isAdmin, onPay, onPayInstallment, onRetryPlanQr, onNavigate }: { outstanding: number; plans: InstallmentPlanWithQr[]; installmentQrStates: Record<string, InstallmentQrLoadState>; installmentQrNotes: Record<string, InstallmentQrNoteState>; hasPaymentQr: boolean; isAdmin: boolean; onPay: () => void; onPayInstallment: (planId: string) => void; onRetryPlanQr: (planId: string) => Promise<string>; onNavigate: (tab: Tab) => void }) {
+  const installmentRemaining = isAdmin ? plans.reduce((total, plan) => total + plan.total_amount - plan.total_paid, 0) : 0
+  const productKinds: SenVuonProductKind[] = ['headphones', 'watch', 'tablet']
   const currentCycleLabel = billingCycleLabel(today)
   const currentCycle = { label: currentCycleLabel, ...billingCycleRange(currentCycleLabel) }
   if (!isAdmin) {
@@ -987,7 +987,7 @@ function Overview({ outstanding, plans, installmentQrStates, installmentQrNotes,
           variant="featured"
           onAction={onPay}
         />
-        {plans.filter((plan) => plan.total_amount > plan.total_paid).map((plan) => {
+        {plans.filter((plan) => plan.total_amount > plan.total_paid).map((plan, cardIndex) => {
           const remaining = Math.max(0, plan.total_amount - plan.total_paid)
           const qrState = installmentQrStates[plan.id] ?? { status: plan.payment_qr_image_path ? 'error' : 'missing', url: '' }
           const imageUrl = qrState.url
@@ -1007,7 +1007,7 @@ function Overview({ outstanding, plans, installmentQrStates, installmentQrNotes,
             title={`Còn trả góp · ${plan.name}`}
             amountLabel={formatVnd(remaining)}
             supportingText={[supportingText, transferNoteLabel, overageWarning].filter(Boolean).join(' ')}
-            icon={<CreditCard size={19} />}
+            icon={<SenVuonProductIllustration kind={productKinds[cardIndex % productKinds.length]} />}
             progress={plan.total_amount > 0 ? {
               value: Math.round((plan.total_paid / plan.total_amount) * 100),
               label: 'Đã góp',

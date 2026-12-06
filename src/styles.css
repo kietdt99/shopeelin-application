@@ -365,6 +365,21 @@ select { border: 1px solid #d6d3d1; border-radius: 11px; padding: 12px; backgrou
 @media (prefers-reduced-motion: reduce) {
   .orders-table .order-row, .order-tools, .order-entry-dialog.dialog { transition: none; }
 }
+/* Local Sen Vườn product and profile artwork. */
+.sen-vuon-product-art { display: block; width: 100%; height: 100%; overflow: visible; }
+.app-shell-viewer .v020-debt-card--installment .v020-debt-card__icon { width: clamp(88px, 11vw, 118px); height: 88px; flex-basis: clamp(88px, 11vw, 118px); padding: 5px; border-color: #f0c4d6; border-radius: 17px; background: linear-gradient(145deg, #fff7fa, #f9dfeb); }
+.signed-profile-avatar { display: block; flex: none; overflow: hidden; border-radius: 50%; background: #f3f9f5; }
+.signed-profile-avatar__image, .signed-profile-avatar > .sen-vuon-portrait-art { display: block; width: 100%; height: 100%; object-fit: cover; }
+.sidebar-avatar.signed-profile-avatar { width: 68px; height: 68px; border: 2px solid #fff; box-shadow: 0 0 0 1px #e8bfd0; }
+.viewer-account-control > summary > .viewer-account-avatar { width: 34px; height: 34px; flex: 0 0 34px; border: 1px solid #e8bfd0; }
+
+@media (max-width: 900px) {
+  .sidebar-avatar.signed-profile-avatar { width: 48px; height: 48px; }
+}
+
+@media (max-width: 520px) {
+  .app-shell-viewer .v020-debt-card--installment .v020-debt-card__icon { width: 100px; height: 84px; flex-basis: 100px; }
+}
 
 /* Keep the Viewer balances and their actions in the first phone viewport. */
 @media (max-width: 600px) {
