@@ -652,12 +652,23 @@
   .preview-bag-art > span { top: 60%; left: 48%; font-size: 25px; }
 }
 
-/* Echo the pond at the debt card edge while keeping text on a clear white field. */
-.preview-overview-hero .preview-debt-card::before { position: absolute; z-index: 0; right: 0; bottom: 0; width: 61%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #fff 0%, rgba(255,255,255,.92) 18%, rgba(255,255,255,.54) 55%, rgba(255,255,255,.18) 100%), url('./assets/design-preview/hero-lotus.jpg') right 58% / cover no-repeat; content: ''; pointer-events: none; }
+/* Keep the title scenery light, then carry the pond into the card as a quiet illustrated edge. */
+.preview-overview-hero .preview-welcome { background: linear-gradient(90deg, #f9fdfa 0%, rgba(249,253,250,.97) 37%, rgba(249,253,250,.66) 76%, rgba(249,253,250,.4)), url('./assets/design-preview/hero-lotus.jpg') right 42% / cover no-repeat; }
+.preview-overview-hero .preview-debt-card::before { position: absolute; z-index: 0; right: 0; bottom: 0; width: 56%; height: 100%; border-radius: inherit; background: radial-gradient(ellipse 5px 12px at 80% 75%, rgba(237,177,196,.68) 0 58%, transparent 66%), radial-gradient(ellipse 5px 12px at 82% 73%, rgba(246,200,213,.76) 0 58%, transparent 66%), radial-gradient(ellipse 5px 12px at 84% 75%, rgba(237,177,196,.68) 0 58%, transparent 66%), radial-gradient(ellipse 5px 11px at 79% 78%, rgba(244,193,207,.75) 0 58%, transparent 66%), radial-gradient(ellipse 5px 11px at 85% 78%, rgba(244,193,207,.75) 0 58%, transparent 66%), radial-gradient(circle 3px at 82% 78%, #efd17b 0 95%, transparent 100%), linear-gradient(180deg, rgba(255,255,255,0) 38%, rgba(226,245,233,.3) 72%, rgba(199,232,211,.45) 100%), radial-gradient(ellipse 56px 21px at 97% 74%, rgba(191,222,188,.48) 0 62%, transparent 66%), radial-gradient(ellipse 48px 18px at 90% 86%, rgba(205,232,198,.55) 0 62%, transparent 67%), radial-gradient(ellipse 42px 17px at 78% 91%, rgba(215,237,211,.55) 0 62%, transparent 67%), repeating-linear-gradient(174deg, transparent 0 21px, rgba(255,255,255,.45) 22px 23px, transparent 24px 35px); content: ''; pointer-events: none; }
 .preview-overview-hero .preview-debt-copy { z-index: 2; }
-.preview-overview-hero .preview-bag-art { z-index: 1; }
+.preview-overview-hero .preview-debt-lotus { display: block; top: auto; right: -10px; bottom: -68px; z-index: 1; width: 49%; height: 155%; opacity: .24; }
+.preview-overview-hero .preview-bag-art { right: clamp(14px, 4vw, 54px); bottom: 6px; z-index: 2; width: clamp(82px, 10vw, 126px); height: auto; aspect-ratio: 1; filter: drop-shadow(0 7px 8px rgba(132,75,92,.14)); }
+.preview-bag-art > img { display: none; }
+.preview-overview-hero .preview-bag-art::before { position: absolute; top: 8%; left: 33%; width: 35%; height: 27%; border: 5px solid #e5a4b3; border-bottom: 0; border-radius: 50% 50% 0 0; content: ''; }
+.preview-overview-hero .preview-bag-art::after { position: absolute; top: 27%; right: 7%; bottom: 6%; left: 7%; border: 1px solid rgba(194,119,137,.22); border-radius: 7px 7px 11px 11px; background: linear-gradient(105deg, #f5c7d0 0%, #f2bac8 62%, #e9a8ba 100%); clip-path: polygon(8% 0, 92% 0, 100% 100%, 0 100%); content: ''; }
+.preview-overview-hero .preview-bag-art > span { z-index: 2; top: 62%; left: 50%; font-size: clamp(26px, 2.5vw, 34px); text-shadow: 0 1px 2px rgba(173,90,116,.14); }
 @media (max-width: 760px) {
   .preview-content .preview-plan-grid > .preview-plan-card:nth-child(n + 3) { display: none; }
   .preview-drawer { width: min(310px, 80vw); }
-  .preview-overview-hero .preview-debt-card::before { width: 58%; opacity: .36; background-position: right center; }
+  .preview-overview-hero .preview-welcome { background-position: right 40%; }
+  .preview-overview-hero .preview-debt-card::before { width: 52%; opacity: .56; }
+  .preview-overview-hero .preview-debt-lotus { right: -5px; bottom: -18px; width: 68%; height: 115%; opacity: .19; }
+  .preview-overview-hero .preview-bag-art { right: 5px; bottom: 2px; width: 62px; }
+  .preview-overview-hero .preview-bag-art::before { border-width: 3px; }
+  .preview-overview-hero .preview-bag-art > span { font-size: 22px; }
 }
