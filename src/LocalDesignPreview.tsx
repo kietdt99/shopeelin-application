@@ -4,6 +4,7 @@ import {
   QrCode, ReceiptText, Users, Wallet, X,
 } from 'lucide-react'
 import headphonesPhoto from './assets/design-preview/headphones.jpg'
+import shoppingBagPhoto from './assets/design-preview/shopping-bag.png'
 import tabletPhoto from './assets/design-preview/tablet.jpg'
 import watchPhoto from './assets/design-preview/watch.jpg'
 import { BrandLogo } from './components/BrandLogo'

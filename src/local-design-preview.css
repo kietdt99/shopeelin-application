@@ -603,8 +603,34 @@
 
 /* Keep bundled square product photos fully visible inside landscape frames. */
 .preview-content .preview-plan-grid .preview-product-art { display: flex; min-height: 0; align-items: center; justify-content: center; background: #fedbe2; }
-.preview-content .preview-plan-grid .preview-product-photo { display: block; width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: contain; }
+.preview-content .preview-plan-grid .preview-product-photo { display: block; width: 100%; height: 100%; object-fit: contain; }
 @media (max-width: 760px) {
   .preview-content .preview-plan-card { min-height: 78px; gap: 8px; padding: 7px; }
   .preview-content .preview-plan-grid .preview-product-art { flex: 0 0 60px; width: 60px; height: 62px; }
+  .preview-content .preview-plan-grid .preview-product-photo { object-fit: contain; }
+}
+
+/* Fewer presentation controls; larger, realistic product imagery and a smaller bag. */
+.local-preview__toolbar { min-height: 24px; margin-bottom: 3px; gap: 4px; }
+.local-preview__controls-toggle { min-height: 22px; padding: 2px 7px; font-size: 9px; }
+.preview-footer, .preview-overview-actions { display: none !important; }
+.preview-overview-hero .preview-bag-art { right: clamp(20px, 6vw, 80px); bottom: 3px; width: clamp(230px, 23vw, 300px); height: auto; aspect-ratio: 1; filter: drop-shadow(0 14px 16px rgba(119,65,83,.22)); }
+.preview-bag-art > img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.preview-bag-art > span { position: absolute; top: 60%; left: 48%; transform: translate(-50%, -50%); color: #fff; font: 500 clamp(42px, 4.4vw, 57px)/1 Georgia, serif; text-shadow: 0 2px 4px rgba(177,91,119,.12); }
+.preview-content .preview-plan-grid .preview-product-art { overflow: hidden; }
+.preview-overview-hero { background: linear-gradient(90deg, rgba(248,253,250,.97) 0%, rgba(247,253,249,.9) 38%, rgba(238,249,242,.58) 63%, rgba(220,244,230,.28) 100%), url('./assets/design-preview/hero-lotus.jpg') center 48% / cover no-repeat; }
+.preview-overview-hero::after { display: none; }
+.preview-overview-hero .preview-lotus-art { display: none; }
+.preview-logout { min-height: 52px; border: 0; border-radius: 14px; color: #c82e67; background: linear-gradient(115deg, #ffe9f1, #ffd9e6); box-shadow: inset 0 0 0 1px #f5cfdd; font-size: 15px; }
+.preview-logout:disabled { opacity: 1; }
+@media (min-width: 761px) {
+  .local-preview__toolbar { position: absolute; z-index: 10; top: 5px; right: clamp(12px, 2vw, 28px); margin: 0; }
+}
+@media (max-width: 760px) {
+  .local-preview__toolbar { min-height: 21px; margin: 0; padding-block: 0; }
+  .local-preview__controls-toggle { min-height: 20px; padding: 1px 6px; font-size: 8px; }
+  .preview-overview-hero .preview-bag-art { right: 1px; bottom: -7px; width: 122px; }
+  .preview-bag-art > span { top: 60%; left: 48%; font-size: 30px; }
+  .preview-overview-hero { background-position: 66% center; }
+  .preview-logout { min-height: 50px; font-size: 14px; }
 }
