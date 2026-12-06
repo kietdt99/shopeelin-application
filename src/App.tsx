@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, ArrowUpDown, CheckCircle2, ChevronDown, CircleX, CreditCard, Download, Eye, EyeOff, Info, LogOut, Package, Plus, QrCode, ReceiptText, RotateCcw, Search, Pencil, Trash2, Users, X } from 'lucide-react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ArrowDown, ArrowUp, ArrowUpDown, CalendarDays, CheckCircle2, ChevronDown, CircleX, CreditCard, Download, Eye, EyeOff, Info, LogOut, Package, Plus, QrCode, ReceiptText, RotateCcw, Search, Pencil, Trash2, Users, X, Menu, House, ChartNoAxesColumnIncreasing, Wallet, ChevronRight } from 'lucide-react'
 import { formatDate, formatVnd } from './lib/format'
 import { billingCycleLabel, billingCycleRange } from './lib/billingCycle'
 import { summarizeOrderPaymentsByCycle, type OrderPaymentAllocation } from './lib/orderCycleSummary'
@@ -8,7 +8,6 @@ import { parseVndInput } from './lib/vnd'
 import { mapShopeeOrderOcrText } from './lib/shopeeOrderOcr'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import { ProfileAvatar } from './ProfileAvatar'
-import defaultAvatar from './avatar-default.svg'
 import type { InstallmentPlan, Order, OrderItemSnapshot, Payment, PaymentSettings, Profile } from './types'
 import { DebtSummaryCard } from './components/v020/DebtSummaryCard'
 import { DebtSummaryGrid } from './components/v020/DebtSummaryGrid'
@@ -197,6 +196,8 @@ export default function App() {
   const [dataLoadedAt, setDataLoadedAt] = useState<Date | null>(null)
   const [installmentPayments, setInstallmentPayments] = useState<any[]>([])
   const [accounts, setAccounts] = useState<Profile[]>([])
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null)
 
   const client = supabase
   const isAdmin = profile?.role === 'admin'
@@ -209,6 +210,17 @@ export default function App() {
     const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`
     if (nextUrl !== currentUrl) window.history.pushState(window.history.state, '', nextUrl)
   }
+  const closeMobileMenu = useCallback(() => {
+    setMobileMenuOpen(false)
+    window.requestAnimationFrame(() => mobileMenuTriggerRef.current?.focus())
+  }, [])
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = previousOverflow }
+  }, [mobileMenuOpen])
 
   useEffect(() => {
     const restoreTabFromUrl = () => {
@@ -456,28 +468,30 @@ export default function App() {
 
   return (
     <main className={`app-shell${isAdmin ? '' : ' app-shell-viewer'}`} aria-busy={loading}>
-      <aside className={`sidebar${isAdmin ? '' : ' viewer-sidebar'}`}>
+      <MobileAppHeader profile={profile} triggerRef={mobileMenuTriggerRef} expanded={mobileMenuOpen} onMenu={() => setMobileMenuOpen((open) => !open)} onHome={() => navigateToTab('overview')} />
+      <aside className={`sidebar${isAdmin ? '' : ' viewer-sidebar'}`} {...(mobileMenuOpen ? { inert: '' } as unknown as React.HTMLAttributes<HTMLElement> : {})} aria-hidden={mobileMenuOpen || undefined}>
         <button className="brand-link" type="button" aria-label="ShopeeLin" onClick={() => navigateToTab('overview')}>
           <BrandLogo size={isAdmin ? 'regular' : 'compact'} />
         </button>
         {isAdmin ? <nav className="tabs" aria-label="Điều hướng">
           <TabButton active={tab === 'overview'} onClick={() => navigateToTab('overview')} icon={<ReceiptText size={18} />} label="Tổng Quan" />
-          <TabButton active={tab === 'orders'} onClick={() => navigateToTab('orders')} icon={<Package size={18} />} label="Đơn Hàng" />
-          <TabButton active={tab === 'installments'} onClick={() => navigateToTab('installments')} icon={<CreditCard size={18} />} label="Trả Góp" />
-          <TabButton active={tab === 'reports'} onClick={() => navigateToTab('reports')} icon={<ReceiptText size={18} />} label="Báo Cáo" />
-          <TabButton active={tab === 'accounts'} onClick={() => navigateToTab('accounts')} icon={<Users size={18} />} label="Tài Khoản" />
-          <TabButton active={tab === 'payment-settings'} onClick={() => navigateToTab('payment-settings')} icon={<QrCode size={18} />} label="Thanh Toán" />
-        </nav> : <>
-          <ViewerAccountControl profile={profile} onEdit={() => setShowDisplayName(true)} onSignOut={() => void signOut()} />
-          <ViewerNavigation tab={displayTab} onNavigate={navigateToTab} />
-        </>}
-        {isAdmin && <div className="sidebar-footer">
-          <SidebarProfile profile={profile} onEdit={() => setShowDisplayName(true)} onSignOut={() => void signOut()} />
+          <TabButton active={tab === 'orders'} onClick={() => navigateToTab('orders')} icon={<Package size={18} />} label="Quản Lý Đơn Hàng" />
+          <TabButton active={tab === 'installments'} onClick={() => navigateToTab('installments')} icon={<CreditCard size={18} />} label="Quản Lý Trả Góp" />
+          <TabButton active={tab === 'reports'} onClick={() => navigateToTab('reports')} icon={<ChartNoAxesColumnIncreasing size={18} />} label="Quản Lý Báo Cáo" />
+          <TabButton active={tab === 'accounts'} onClick={() => navigateToTab('accounts')} icon={<Users size={18} />} label="Quản Lý Tài Khoản" />
+          <TabButton active={tab === 'payment-settings'} onClick={() => navigateToTab('payment-settings')} icon={<QrCode size={18} />} label="Quản Lý Thanh Toán" />
+        </nav> : <ViewerNavigation tab={displayTab} onNavigate={navigateToTab} />}
+        <div className="sidebar-footer">
+          {isAdmin
+            ? <SidebarProfile profile={profile} onEdit={() => setShowDisplayName(true)} onSignOut={() => void signOut()} />
+            : <ViewerAccountControl profile={profile} onEdit={() => setShowDisplayName(true)} onSignOut={() => void signOut()} />}
           <span className="app-version">v0.2.1</span>
-        </div>}
+        </div>
       </aside>
 
-      <div className="main-area">
+      {mobileMenuOpen && <MobileNavigationDrawer profile={profile} activeTab={displayTab} isAdmin={isAdmin} onClose={closeMobileMenu} onNavigate={(nextTab) => { closeMobileMenu(); navigateToTab(nextTab) }} onSignOut={() => { setMobileMenuOpen(false); void signOut() }} />}
+
+      <div className="main-area" {...(mobileMenuOpen ? { inert: '' } as unknown as React.HTMLAttributes<HTMLDivElement> : {})} aria-hidden={mobileMenuOpen || undefined}>
         {displayTab === 'overview' && <Overview outstanding={outstanding} plans={plans} installmentQrStates={installmentQrStates} installmentQrNotes={installmentQrNotes} hasPaymentQr={Boolean(paymentQrUrl)} isAdmin={isAdmin} onPay={() => setShowPayCard(true)} onPayInstallment={setPayingInstallmentPlanId} onRetryPlanQr={refreshInstallmentQrUrl} onNavigate={navigateToTab} />}
       {displayTab === 'orders' && <OrdersPanel orders={orders} allocations={allocations} cycles={cycles} isAdmin={isAdmin} onUpdated={async () => { await loadData() }} onCreateConfirmed={(savedOrder, cycle) => {
         setOrders((current) => current.some((item) => item.id === savedOrder.id) ? current.map((item) => item.id === savedOrder.id ? savedOrder : item) : [savedOrder, ...current])
@@ -498,20 +512,8 @@ export default function App() {
 }
 
 function SidebarProfile({ profile, onEdit, onSignOut }: { profile: Profile; onEdit: () => void; onSignOut: () => void }) {
-  const [avatarUrl, setAvatarUrl] = useState('')
-
-  useEffect(() => {
-    let active = true
-    setAvatarUrl('')
-    if (!supabase || !profile.avatar_path) return () => { active = false }
-    void supabase.storage.from('profile-avatars').createSignedUrl(profile.avatar_path, 1800).then(({ data, error }) => {
-      if (active && !error) setAvatarUrl(data.signedUrl)
-    })
-    return () => { active = false }
-  }, [profile.avatar_path])
-
   return <section className="sidebar-profile" aria-label="Hồ Sơ">
-    <img className="sidebar-avatar" src={avatarUrl || defaultAvatar} alt={`Ảnh đại diện ${profile.full_name}`} />
+    <SignedProfileAvatar profile={profile} className="sidebar-avatar" />
     <div className="sidebar-profile-meta">
       <strong className="sidebar-profile-name">{profile.full_name}</strong>
       <span className="sidebar-profile-role">{profile.role === 'admin' ? 'Admin' : 'Viewer'}</span>
@@ -867,9 +869,75 @@ function TabButton({ active, onClick, icon, label }: { active: boolean; onClick:
   return <button type="button" className={`tab ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} onClick={onClick}>{icon}<span>{label}</span></button>
 }
 
+function MobileAppHeader({ profile, triggerRef, expanded, onMenu, onHome }: { profile: Profile; triggerRef: React.RefObject<HTMLButtonElement>; expanded: boolean; onMenu: () => void; onHome: () => void }) {
+  return <header className="mobile-app-header" {...(expanded ? { inert: '' } as unknown as React.HTMLAttributes<HTMLElement> : {})} aria-hidden={expanded || undefined}>
+    <button className="mobile-brand" type="button" aria-label="ShopeeLin - Tổng Quan" onClick={onHome}><BrandLogo size="compact" /></button>
+    <div className="mobile-header-account"><SignedProfileAvatar profile={profile} className="mobile-header-avatar" /><span><strong>{profile.full_name}</strong><small>{profile.role === 'admin' ? 'Admin' : 'Viewer'}</small></span></div>
+    <button ref={triggerRef} className="mobile-menu-trigger" type="button" aria-label={expanded ? 'Menu điều hướng đang mở' : 'Mở menu điều hướng'} aria-haspopup="dialog" aria-expanded={expanded} onClick={onMenu}><Menu size={24} /></button>
+  </header>
+}
+
+function MobileNavigationDrawer({ profile, activeTab, isAdmin, onClose, onNavigate, onSignOut }: { profile: Profile; activeTab: Tab; isAdmin: boolean; onClose: () => void; onNavigate: (tab: Tab) => void; onSignOut: () => void }) {
+  const closeRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    closeRef.current?.focus()
+  }, [])
+  const links: Array<{ tab: Tab; label: string; icon: React.ReactNode }> = [
+    { tab: 'overview', label: 'Tổng Quan', icon: <House size={22} /> },
+    { tab: 'orders', label: isAdmin ? 'Quản Lý Đơn Hàng' : 'Đơn Hàng', icon: <Package size={22} /> },
+    { tab: 'installments', label: isAdmin ? 'Quản Lý Trả Góp' : 'Trả Góp', icon: <CreditCard size={22} /> },
+    ...(isAdmin ? [
+      { tab: 'reports' as Tab, label: 'Quản Lý Báo Cáo', icon: <ChartNoAxesColumnIncreasing size={22} /> },
+      { tab: 'accounts' as Tab, label: 'Quản Lý Tài Khoản', icon: <Users size={22} /> },
+      { tab: 'payment-settings' as Tab, label: 'Quản Lý Thanh Toán', icon: <Wallet size={22} /> },
+    ] : []),
+  ]
+  return <div className="mobile-drawer-layer">
+    <button className="mobile-drawer-backdrop" type="button" aria-label="Đóng menu" onClick={onClose} />
+    <aside className="mobile-drawer" role="dialog" aria-modal="true" aria-label="Menu ShopeeLin" tabIndex={-1} onKeyDown={(event) => {
+      if (event.key === 'Escape') { event.preventDefault(); onClose(); return }
+      if (event.key !== 'Tab') return
+      const focusable = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])'))
+        .filter((element) => element.getClientRects().length > 0 && !element.hasAttribute('disabled'))
+      if (!focusable.length) return
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
+    }}>
+      <div className="mobile-drawer-heading"><BrandLogo size="compact" /><button ref={closeRef} type="button" className="mobile-drawer-close" aria-label="Đóng menu" onClick={onClose}><X size={22} /></button></div>
+      <nav aria-label="Điều hướng chính">{links.map(({ tab, label, icon }) => <button type="button" key={tab} className={`mobile-drawer-link${activeTab === tab ? ' active' : ''}`} aria-current={activeTab === tab ? 'page' : undefined} onClick={() => onNavigate(tab)}>{icon}<span>{label}</span><ChevronRight size={18} className="mobile-drawer-chevron" /></button>)}</nav>
+      <div className="mobile-drawer-footer"><div className="mobile-drawer-profile"><SignedProfileAvatar profile={profile} className="mobile-drawer-avatar" /><span><strong>{profile.full_name}</strong><small>{profile.role === 'admin' ? 'Admin' : 'Viewer'}</small></span></div><button type="button" className="mobile-drawer-signout" onClick={onSignOut}><LogOut size={20} />Đăng Xuất</button><span className="app-version">v0.2.1</span></div>
+    </aside>
+  </div>
+}
+
+function SignedProfileAvatar({ profile, className }: { profile: Profile; className: string }) {
+  const [avatarUrl, setAvatarUrl] = useState('')
+  useEffect(() => {
+    let active = true
+    setAvatarUrl('')
+    if (!supabase || !profile.avatar_path) return () => { active = false }
+    void supabase.storage.from('profile-avatars').createSignedUrl(profile.avatar_path, 1800).then(({ data, error }) => {
+      if (active && !error) setAvatarUrl(data.signedUrl)
+    })
+    return () => { active = false }
+  }, [profile.avatar_path])
+
+  if (avatarUrl) return <img className={className} src={avatarUrl} alt="" />
+  const male = profile.role === 'admin' || profile.full_name.trim().toLocaleLowerCase('vi') === 'tester quèn'
+  return <svg className={`${className} profile-avatar-fallback${male ? ' profile-avatar-fallback--male' : ' profile-avatar-fallback--female'}`} viewBox="0 0 96 96" role="img" aria-label={`Ảnh đại diện ${profile.full_name}`}>
+    <circle cx="48" cy="48" r="48" fill={male ? '#d9efe7' : '#fde7ef'} />
+    <path d="M17 92c2-19 14-29 31-29s29 10 31 29" fill={male ? '#287b59' : '#e97ca8'} />
+    {male
+      ? <><circle cx="48" cy="42" r="19" fill="#f1bf9d" /><path d="M28 39c0-17 9-26 21-26 11 0 19 8 19 24-6-5-11-11-14-15-5 8-14 13-26 17Z" fill="#263b39" /><path d="M39 45h3m12 0h3" stroke="#263b39" strokeWidth="2.4" strokeLinecap="round" /><path d="M42 54c4 3 8 3 12 0" fill="none" stroke="#ac6257" strokeWidth="2" strokeLinecap="round" /></>
+      : <><path d="M26 44c-4-18 4-32 22-32 19 0 27 15 22 34l-5 17H31Z" fill="#593b43" /><circle cx="48" cy="43" r="18" fill="#f2c4a9" /><path d="M30 38c3-17 31-18 36-1-8-2-16-7-21-13-4 7-9 11-15 14Z" fill="#593b43" /><path d="M39 45h3m12 0h3" stroke="#51383a" strokeWidth="2.2" strokeLinecap="round" /><path d="M42 54c4 3 8 3 12 0" fill="none" stroke="#bd6577" strokeWidth="2" strokeLinecap="round" /></>}
+  </svg>
+}
+
 function ViewerAccountControl({ profile, onEdit, onSignOut }: { profile: Profile; onEdit: () => void; onSignOut: () => void }) {
   return <details className="viewer-account-control">
-    <summary><img src={defaultAvatar} alt="" /><span><strong>{profile.full_name}</strong><small>Viewer</small></span><ChevronDown size={16} aria-hidden="true" /></summary>
+    <summary><SignedProfileAvatar profile={profile} className="viewer-account-avatar" /><span><strong>{profile.full_name}</strong><small>Viewer</small></span><ChevronDown size={16} aria-hidden="true" /></summary>
     <div className="viewer-account-actions">
       <button type="button" className="sidebar-action" onClick={onEdit}><Pencil size={15} aria-hidden="true" />Hồ Sơ</button>
       <button type="button" className="sidebar-action" onClick={onSignOut}><LogOut size={15} aria-hidden="true" />Đăng Xuất</button>
@@ -886,11 +954,11 @@ function ViewerNavigation({ tab, onNavigate }: { tab: Tab; onNavigate: (tab: Tab
 }
 
 function Overview({ outstanding, plans, installmentQrStates, installmentQrNotes, hasPaymentQr, isAdmin, onPay, onPayInstallment, onRetryPlanQr, onNavigate }: { outstanding: number; plans: InstallmentPlanWithQr[]; installmentQrStates: Record<string, InstallmentQrLoadState>; installmentQrNotes: Record<string, InstallmentQrNoteState>; hasPaymentQr: boolean; isAdmin: boolean; onPay: () => void; onPayInstallment: (planId: string) => void; onRetryPlanQr: (planId: string) => Promise<string>; onNavigate: (tab: Tab) => void }) {
-  const installmentRemaining = isAdmin ? plans.reduce((total, plan) => total + plan.total_amount - plan.total_paid, 0) : 0
   const currentCycleLabel = billingCycleLabel(today)
   const currentCycle = { label: currentCycleLabel, ...billingCycleRange(currentCycleLabel) }
   if (!isAdmin) {
-    return <section className="content-stack viewer-overview">
+    return <><MobileOverviewPresentation outstanding={outstanding} plans={plans} isAdmin={false} onNavigate={onNavigate} onPay={onPay} hasPaymentQr={hasPaymentQr} /><section className="content-stack viewer-overview desktop-overview">
+      <OverviewHeading />
       <DebtSummaryGrid>
         <DebtSummaryCard
           title="Dư nợ Shopee"
@@ -945,15 +1013,51 @@ function Overview({ outstanding, plans, installmentQrStates, installmentQrNotes,
       {plans.every((plan) => plan.total_amount <= plan.total_paid) && <section className="viewer-empty-installments"><p>{plans.length === 0 ? 'Chưa có khoản trả góp nào.' : 'Không còn khoản trả góp cần thanh toán.'}</p><button className="secondary-button" type="button" onClick={() => onNavigate('installments')}>Xem Trả Góp</button></section>}
       <section className="section-card viewer-details-card">
         <div className="section-heading"><div><p className="overview-cycle-label">Kỳ Hiện Tại</p><h2>{cycleDisplay(currentCycle)}</h2></div></div>
+        <p>Thông tin chi tiết và lịch sử được giữ riêng theo từng mục.</p>
       </section>
-    </section>
+    </section></>
   }
-  return <section className="content-stack">
-    <section className="balance-card"><p>Dư nợ Shopee hiện tại</p><strong>{formatVnd(outstanding)}</strong><span>Cập nhật từ các đơn chưa thanh toán</span>{!isAdmin && <button className="light-button" onClick={onPay}><QrCode size={18} />Thanh toán</button>}</section>
-    <section className="metric-grid metric-grid-single"><article className="metric"><span>Còn trả góp</span><strong>{formatVnd(installmentRemaining)}</strong></article></section>
-    <section className="section-card"><div className="section-heading"><div><p className="overview-cycle-label">Kỳ Hiện Tại</p><h2>{cycleDisplay(currentCycle)}</h2></div></div><p>{isAdmin ? 'Thêm đơn hàng hoặc ghi nhận khoản Bé Lin đã trả ở tab Đơn hàng.' : 'Theo dõi các đơn chưa trả và dùng QR khi cần thanh toán.'}</p></section>
+  return <><MobileOverviewPresentation outstanding={outstanding} plans={plans} isAdmin onNavigate={onNavigate} onPay={onPay} hasPaymentQr={hasPaymentQr} /><section className="content-stack desktop-overview">
+    <OverviewHeading />
+    <section className="overview-debt-card"><div className="overview-debt-icon" aria-hidden="true"><span>S</span></div><div className="overview-debt-copy"><h2>Công nợ Shopee</h2><p>Số tiền còn phải thanh toán</p><strong>{formatVnd(outstanding)}</strong><small>Cập nhật từ các đơn chưa thanh toán</small></div><button type="button" onClick={() => onNavigate('orders')}>Quản Lý Đơn Hàng <ChevronRight size={18} /></button></section>
+    <div className="overview-installments-heading"><h2>Tiến độ trả góp</h2><button type="button" onClick={() => onNavigate('installments')}>Xem tất cả <ChevronRight size={18} /></button></div>
+    <section className="overview-installment-grid" aria-label="Tiến độ trả góp">
+      {plans.filter((plan) => plan.total_amount > plan.total_paid).map((plan, index) => {
+        const remaining = Math.max(0, plan.total_amount - plan.total_paid)
+        const progress = plan.total_amount > 0 ? Math.min(100, Math.round((plan.total_paid / plan.total_amount) * 100)) : 0
+        return <article className="overview-installment-card" key={plan.id}>
+          <div className={`overview-product-art overview-product-art-${index % 3}`} aria-hidden="true"><CreditCard size={32} /></div>
+          <div className="overview-installment-copy"><div className="overview-installment-heading"><h3>{plan.name}</h3><span>Đang trả góp</span></div>
+            <p>Tổng góp {formatVnd(plan.total_amount)}</p>
+            <div className="overview-installment-progress"><div role="progressbar" aria-label={`Đã góp ${plan.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><span style={{ width: `${progress}%` }} /></div><strong>{progress}%</strong></div>
+            <small><span>Đã trả: {formatVnd(plan.total_paid)}</span><span>Còn lại: {formatVnd(remaining)}</span></small>
+          </div>
+        </article>
+      })}
+      {plans.every((plan) => plan.total_amount <= plan.total_paid) && <p className="overview-installment-empty">{plans.length === 0 ? 'Chưa có khoản trả góp đang theo dõi.' : 'Không còn khoản trả góp cần thanh toán.'}</p>}
+    </section>
+    <section className="section-card overview-current-cycle"><div className="overview-cycle-icon" aria-hidden="true"><CalendarDays size={22} /></div><div><p className="overview-cycle-label">Kỳ Hiện Tại</p><h2>{cycleDisplay(currentCycle)}</h2><p>Thêm đơn hàng hoặc ghi nhận khoản Bé Lin đã trả ở Quản Lý Đơn Hàng.</p></div></section>
+  </section></>
+}
+
+function OverviewHeading() {
+  return <header className="overview-page-heading"><h1>Tổng quan tài chính</h1><p>Theo dõi công nợ Shopee &amp; trả góp của bạn</p><LotusWatermark /></header>
+}
+
+function MobileOverviewPresentation({ outstanding, plans, isAdmin, onNavigate, onPay, hasPaymentQr }: { outstanding: number; plans: InstallmentPlanWithQr[]; isAdmin: boolean; onNavigate: (tab: Tab) => void; onPay: () => void; hasPaymentQr: boolean }) {
+  const currentCycleLabel = billingCycleLabel(today)
+  const currentCycle = { label: currentCycleLabel, ...billingCycleRange(currentCycleLabel) }
+  const activePlans = plans.filter((plan) => plan.total_amount > plan.total_paid)
+  return <section className="mobile-overview-presentation">
+    <header className="mobile-overview-heading"><h1>Tổng quan tài chính</h1><p>Theo dõi công nợ Shopee &amp; trả góp của bạn</p><LotusWatermark /></header>
+    <article className="mobile-shopee-debt-card"><div className="mobile-debt-card-top"><span className="mobile-shopee-bag" aria-hidden="true">S</span><div><strong>Công nợ Shopee</strong><small>Số tiền còn phải thanh toán</small></div><button type="button" aria-label="Mở Quản Lý Đơn Hàng" onClick={() => onNavigate('orders')}><ChevronRight size={22} /></button></div><strong className="mobile-debt-amount">{formatVnd(outstanding)}</strong>{isAdmin ? <button type="button" className="mobile-card-action" onClick={() => onNavigate('orders')}>Quản Lý Đơn Hàng <ChevronRight size={17} /></button> : <button type="button" className="mobile-card-action" disabled={outstanding <= 0 || !hasPaymentQr} onClick={onPay}><QrCode size={17} /> Thanh Toán</button>}</article>
+    <div className="mobile-section-heading"><div><h2>Tiến độ trả góp</h2><p>{activePlans.length} khoản đang theo dõi</p></div><button type="button" onClick={() => onNavigate('installments')}>Xem tất cả <ChevronRight size={18} /></button></div>
+    {activePlans.length ? <div className="mobile-installment-cards">{activePlans.map((plan, index) => <article className="mobile-installment-card" key={plan.id}><div className={`mobile-product-art mobile-product-art-${index % 3}`} aria-hidden="true"><CreditCard size={34} /></div><div className="mobile-installment-copy"><div className="mobile-installment-title"><h3>{plan.name}</h3><span>Đang trả góp</span></div><p>{formatVnd(plan.total_amount)} <i>·</i> Còn lại {formatVnd(Math.max(0, plan.total_amount - plan.total_paid))}</p><div className="mobile-installment-progress"><div className="mobile-progress-track" role="progressbar" aria-label={`Đã góp ${plan.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={plan.total_amount > 0 ? Math.min(100, Math.round(plan.total_paid / plan.total_amount * 100)) : 0}><span style={{ width: `${plan.total_amount > 0 ? Math.min(100, Math.round(plan.total_paid / plan.total_amount * 100)) : 0}%` }} /></div><strong>{plan.total_amount > 0 ? `${Math.min(100, Math.round(plan.total_paid / plan.total_amount * 100))}%` : '0%'}</strong></div><small>Đã trả: {formatVnd(plan.total_paid)} <span>Còn lại: {formatVnd(Math.max(0, plan.total_amount - plan.total_paid))}</span></small></div></article>)}</div> : <div className="mobile-no-installments">Chưa có khoản trả góp đang theo dõi.</div>}
+    <section className="mobile-cycle-card"><div><span>Kỳ hiện tại</span><h2>{cycleDisplay(currentCycle)}</h2><p>Thông tin chi tiết được giữ riêng theo từng mục.</p></div><button type="button" onClick={() => onNavigate('orders')}><Package size={18} /> {isAdmin ? 'Quản Lý Đơn Hàng' : 'Đơn Hàng'}</button><button type="button" onClick={() => onNavigate('installments')}><CreditCard size={18} /> {isAdmin ? 'Quản Lý Trả Góp' : 'Trả Góp'}</button></section>
   </section>
 }
+
+function LotusWatermark() { return <svg className="mobile-lotus-watermark" viewBox="0 0 160 120" aria-hidden="true"><path d="M80 102C48 90 38 65 53 38c18 11 27 28 27 48 0-30 11-51 31-68 13 30 6 64-31 84Z" fill="currentColor" opacity=".55"/><path d="M80 98C58 74 66 47 80 24c14 24 21 50 0 74ZM73 104c-20-16-36-18-54-13 12 19 32 24 54 13Zm15 0c20-16 36-18 54-13-12 19-32 24-54 13Z" fill="#80c7a3" opacity=".75"/></svg> }
 
 function OrderSortIcon({ active, direction }: { active: boolean; direction: OrderSortDirection }) {
   if (!active) return <ArrowUpDown size={14} aria-hidden="true" />
