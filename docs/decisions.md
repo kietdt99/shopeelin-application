@@ -16,9 +16,9 @@ Supabase Postgres is the source of truth. The supplied Excel workbook is a one-t
 
 ## 2026-11-21 — Branching and release
 
-Each application feature uses a `feature/...` branch; test-only infrastructure and QA work use a `test/...` branch. Both merge into `main`. A `release/vX.Y.Z` branch is cut from `main` for production deployment. Production deploys only from `release/*`; releases are tagged after deployment.
+This was the original process and is superseded by the 2026-12-06 release decision below. Keep it as historical context only.
 
-Protect `main` with pull requests, the passing `build-and-e2e` check, up-to-date branches, and resolved review conversations; block force-pushes and deletion. Do not require an approval because this repository has one maintainer. Protect release branches from direct pushes, force-pushes, and deletion. Limit the GitHub Pages environment to `release/*` branches.
+The current production branch and test gates are defined in [Release and environment process](release-process.md).
 
 ## 2026-12-03 — Production hotfixes
 
@@ -208,3 +208,9 @@ The customer authorized the v0.2.0 production release and explicitly said not to
 ## 2026-12-03 — v0.3.0 mobile application direction
 
 The customer confirmed that v0.3.0 will focus on a mobile application. Keep native app scope out of v0.2.0 so its Viewer UI refresh and bug fixes can ship independently. Treat Android APK as the initial planning assumption based on the customer's earlier Android build question; confirm platform coverage, distribution/update path, authentication/session behavior, and mobile QR handoff during v0.3.0 discovery before implementation.
+
+## 2026-12-06 — Vercel production branch and release E2E gates
+
+This supersedes the 2026-11-21 branch decision for future releases. Feature and test branches merge into `main` by pull request. Every personal-branch-to-`main` pull request must pass the full `build-and-e2e` suite. Create `release/vX.Y.Z` from the accepted `main` tree when the version is ready; do not run E2E again just because the same tree has a new branch name. Promote that unchanged candidate to the protected `release/production` branch by pull request, without rerunning full E2E. If application code needs to change, return it through a personal branch and a full-E2E-checked PR to `main` before cutting the candidate again.
+
+Vercel Production tracks only `release/production`; all other Git branches use Vercel Preview and Supabase Staging. Production promotion requires the candidate review and explicit customer authorization. Supabase migrations are applied separately because neither Supabase project has a GitHub integration. GitHub Pages is retained only as a manually triggered fallback from `release/production`, not as an automatic candidate or production deploy target.

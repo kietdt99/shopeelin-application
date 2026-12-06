@@ -1,0 +1,32 @@
+# Release and environment process
+
+## Environment mapping
+
+| Environment | Git source | Frontend host | Backend |
+|---|---|---|---|
+| Local | Personal `feature/...` or `test/...` branch | Vite at `localhost` | Local Supabase through Docker |
+| Preview/Staging | Any non-production branch, including `main` and `release/vX.Y.Z` | Vercel Preview | Supabase Staging, through Vercel Preview variables |
+| Production | `release/production` only | Vercel Production | Supabase Production, through Vercel Production variables |
+
+Vercel Preview is a deployment environment, not a separate Vercel project. Preview deployments use only the staging Supabase URL and publishable key. The production branch setting must be `release/production`; until the customer changes that setting, Vercel still treats `main` as Production. Do not switch it if doing so would deploy before customer review and authorization.
+
+Supabase GitHub integrations are disconnected. Git branches do not automatically apply database migrations. Apply and verify changes against Staging first using the approved migration/SQL process, then handle Production separately under its release authorization and data-safety gates.
+
+GitHub Pages is a legacy fallback. Its workflow is manual-only and can deploy only from `release/production`; candidate branches must never publish to Pages.
+
+## Branch and release flow
+
+1. Develop on one personal `feature/...` branch. Test-only changes use `test/...`.
+2. Open a pull request into `main`. The required `build-and-e2e` check runs the full E2E suite for this PR. Merge only after it passes.
+3. When the version scope is complete, create `release/vX.Y.Z` at the exact `main` commit selected for release. This is a version snapshot/candidate; do not add or amend code on it.
+4. Open a pull request from `release/vX.Y.Z` to `release/production`. Do not run full E2E again at either branch-promotion step. The candidate must be the unchanged, already-tested `main` tree, and its source PRs into `main` must have passed `build-and-e2e`.
+5. Merge into protected `release/production` only after candidate review and explicit customer authorization for Production. Vercel automatically creates the Production deployment from that branch.
+6. After the deployment and authorized smoke check pass, create tag `vX.Y.Z` at the deployed commit and record the deployment evidence.
+
+The full E2E check is attached to the feature PR's tested merge result. Promotion does not change application code, so the branch name alone is not a reason to repeat the suite. If a candidate needs a code change, make that change through a new personal-branch PR into `main`, pass full E2E there, then recreate the candidate from the accepted `main` commit. Never patch a candidate or `release/production` directly.
+
+Keep `release/production` protected against direct pushes, force-pushes, and deletion. Require pull requests and conversation resolution. The single maintainer may merge without a second approval after checking the passing source PR evidence and confirming that the candidate contains no untested changes.
+
+## Rollback
+
+Use Vercel's prior successful Production deployment or promote the prior reviewed commit on `release/production`. Keep version candidate branches and tags as immutable evidence. Do not revert database changes by restoring a whole Supabase project; database recovery is a separate reviewed action.

@@ -1,6 +1,7 @@
-name: Deploy release
+name: Deploy legacy GitHub Pages fallback
 
-# Run only after the release candidate has passed QA and the requested customer smoke check.
+# GitHub Pages is retained as a manual fallback. Vercel is the production host.
+# Never publish a version-candidate branch to Pages.
 on:
   workflow_dispatch:
 
@@ -15,7 +16,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: startsWith(github.ref, 'refs/heads/release/v')
+    if: github.ref == 'refs/heads/release/production'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
