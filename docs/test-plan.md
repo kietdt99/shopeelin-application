@@ -1,5 +1,13 @@
 # Manual test plan — release QA history
 
+## PR impact selection
+
+- `tests/e2e-impact-map.json` is the owner-maintained catalog. Each Playwright spec is assigned one or more categories; all logical test cases in that spec inherit those categories. When adding or changing a spec, update its entry. When a PR changes source files, update the matching `changes` path rule/categories in the same PR.
+- Run `pnpm run test:e2e:impact -- --base origin/main` from the feature branch to execute specs matching changed paths. Add `--list` after the base ref to inspect the selection without running tests. The selector fails closed to all mapped specs if the map is invalid, a changed path has no valid rule, the diff cannot be computed, or mapped categories select no specs.
+- Run `pnpm test:impact:verify` to check selection and fallback behavior.
+- This command is an early local feedback tool only. `.github/workflows/quality.yml` continues to require `pnpm test:e2e` in full for every PR into `main`, as required by the approved branch policy. Cutting/promoting unchanged release candidates still does not rerun full E2E; the nightly workflow remains full-suite.
+- Current spec inventory: accessibility, Admin New Report, app core, login failure/return/routing, branding, Add Order OCR/autofill, order cycle summary/search/performance, payment QR download/fallback, Viewer QR, QR setup UX, and Viewer visual/navigation.
+
 This checklist is the release QA plan for v0.1.3. It describes expected behavior; an unchecked item is not evidence that the flow has been tested. Use test orders where possible and clean them up before release.
 
 ### v0.2.1 integrated candidate QA — 2026-12-06

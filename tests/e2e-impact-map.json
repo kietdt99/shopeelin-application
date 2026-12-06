@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "categories": [
+    "accessibility",
+    "accounts",
+    "auth",
+    "branding",
+    "installments",
+    "orders",
+    "payments",
+    "qr",
+    "reports",
+    "responsive",
+    "shell"
+  ],
+  "specs": {
+    "tests/e2e/accessibility.spec.ts": ["accessibility", "auth", "orders", "payments", "responsive"],
+    "tests/e2e/admin-new-report.spec.ts": ["auth", "reports", "responsive"],
+    "tests/e2e/app.spec.ts": ["accounts", "auth", "installments", "orders", "payments", "responsive", "shell"],
+    "tests/e2e/auth-login-failure.spec.ts": ["auth"],
+    "tests/e2e/auth-return.spec.ts": ["auth"],
+    "tests/e2e/auth-routing.spec.ts": ["auth", "orders"],
+    "tests/e2e/brand-identity.spec.ts": ["branding", "responsive", "shell"],
+    "tests/e2e/login-branding.spec.ts": ["auth", "branding", "responsive"],
+    "tests/e2e/order-autofill.spec.ts": ["auth", "orders", "responsive"],
+    "tests/e2e/order-cycle-summary.spec.ts": ["auth", "orders"],
+    "tests/e2e/order-search-suggestions.spec.ts": ["auth", "orders", "responsive"],
+    "tests/e2e/orders-performance.spec.ts": ["orders"],
+    "tests/e2e/payment-qr-download.spec.ts": ["auth", "payments", "qr", "responsive"],
+    "tests/e2e/qr-fallback.spec.ts": ["payments", "qr"],
+    "tests/e2e/v020-viewer-qr.spec.ts": ["auth", "payments", "qr", "responsive"],
+    "tests/e2e/v021-qr-setup-ux.spec.ts": ["auth", "payments", "qr", "responsive"],
+    "tests/e2e/v021-viewer-visual.spec.ts": ["auth", "branding", "installments", "orders", "responsive", "shell"]
+  },
+  "changes": [
+    { "paths": ["src/auth/**", "src/lib/supabase*"], "categories": ["auth", "accounts"] },
+    { "paths": ["src/App.tsx", "src/components/**"], "categories": ["auth", "accounts", "installments", "orders", "payments", "qr", "reports", "responsive", "shell"] },
+    { "paths": ["src/styles.css", "src/**/*.css"], "categories": ["branding", "responsive", "shell", "orders", "installments", "payments", "reports", "accounts"] },
+    { "paths": ["src/lib/orders*", "src/lib/billing*"], "categories": ["orders", "payments"] },
+    { "paths": ["src/lib/installment*"], "categories": ["installments", "payments", "qr"] },
+    { "paths": ["src/lib/report*"], "categories": ["reports", "auth"] },
+    { "paths": ["src/lib/payment*", "src/lib/qr*"], "categories": ["payments", "qr"] },
+    { "paths": ["supabase/**", "src/lib/**"], "categories": ["auth", "accounts", "installments", "orders", "payments", "qr", "reports"] },
+    { "paths": ["tests/e2e-impact-map.json", "scripts/qa/run-impact-e2e.mjs", "tests/unit/test-impact-selection.test.mjs", ".github/workflows/quality.yml", "playwright.config.ts", "package.json"], "categories": ["accessibility", "accounts", "auth", "branding", "installments", "orders", "payments", "qr", "reports", "responsive", "shell"] }
+  ]
+}
