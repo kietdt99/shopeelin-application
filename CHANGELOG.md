@@ -2,7 +2,7 @@
 
 Historical entries for v0.1.0–v0.1.2 are reconstructed from their release branches and successful GitHub Pages deployment runs; the repository has no Git tags for those versions.
 
-## [0.2.1] — Unreleased
+## [0.2.1] — Candidate (release blocked)
 
 ### Fixed
 
@@ -22,12 +22,12 @@ Historical entries for v0.1.0–v0.1.2 are reconstructed from their release bran
 ### Added
 
 - Record a follow-up CI proposal: allow each test case to carry multiple tags and let PR owners declare impacted test areas so CI can run a focused suite. Keep full E2E for release/nightly runs and changes whose impact is uncertain or security/data-sensitive; this is a proposal, not implemented behavior.
-- Add delivery-confirmed Shopee order entry with editable review-before-save fields, structured product snapshots, and retry-safe create behavior. Local screenshot OCR is the assisted-entry path in v0.2.1; buyer-link extraction is explicitly deferred to a later feature and does not block this release. Do not use cookies, scraping, or the private API.
+- Add delivery-confirmed Shopee order entry with editable review-before-save fields, structured product snapshots, and retry-safe create behavior. Local screenshot OCR assists entry, but automatic extraction from a Shopee buyer-order link is not implemented. This remains a P0 release blocker until an officially supported buyer-order access path is verified and the link flow is implemented; do not use cookies, scraping, or the private API.
 - Add Admin New Report preview using current Shopee cycle balances and outstanding installment plans, recipient role toggles, and the approved confirmation popup. Add a Gmail Edge Function with Admin/OAuth identity checks, server-computed report data, selected-role recipients, duplicate-request protection, and a minimal delivery log. Live delivery is not verified: Gmail OAuth secrets and hosted function/migration setup are still outstanding.
 
 ### Quality
 
-- Add regression coverage for responsive layouts, reduced motion, keyboard focus, touch-target sizing, Viewer Reports redirect/history behavior, product snapshots, paid-plan Overview visibility, and the New Report flow. Automated and mocked checks do not establish hosted data/security, real email delivery, physical-device behavior, or production release status. Buyer-link extraction is deferred from v0.2.1; the current release path is manual/OCR with Admin review.
+- Add regression coverage for responsive layouts, reduced motion, keyboard focus, touch-target sizing, Viewer Reports redirect/history behavior, product snapshots, paid-plan Overview visibility, and the New Report flow. Automated and mocked checks do not establish hosted data/security, real email delivery, physical-device behavior, or production release status. OCR with Admin review does not satisfy the P0 buyer-link extraction requirement; v0.2.1 is not release-ready until that gate and the remaining release gates pass.
 
 ## [0.2.0] — 2026-12-03
 

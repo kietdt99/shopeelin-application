@@ -225,9 +225,13 @@ Use **Ngày Giao** for the Admin Add Order date field as requested, and keep Add
 
 **Source:** Current release goal supersedes the earlier 2026-12-05 decision to defer buyer-link fetching. Shopee URL extraction is P0 and blocks v0.2.1. Admin must be able to paste a buyer order link, review/edit extracted order data, and save only after confirmation. Local screenshot OCR remains the fallback. The official Shopee Open Platform `get_order_detail` is seller/shop-authorized and does not establish buyer purchase-history access; no supported buyer API/MCP is verified. Do not use the private `/api/v4` endpoint, browser cookies, or scraping. If no official buyer access path can be verified, report the blocker and do not mark release ready.
 
-## 2026-12-06 — Defer buyer-link extraction from v0.2.1
+## 2026-12-06 — Defer buyer-link extraction from v0.2.1 (superseded)
 
 **Source:** Customer clarified that the Shopee-link auto-extraction feature should be excluded from v0.2.1 rather than holding the whole version. This supersedes the preceding same-day release-blocker decision for v0.2.1 scope. Keep the current manual/local-OCR Add Order flow, with Admin review, in this release. Track buyer-link extraction as a separate future feature; no unsupported API, browser cookies, or scraping may be used.
+
+## 2026-12-06 — Reinstate buyer-link extraction as a v0.2.1 P0 gate
+
+**Source:** The active release goal supersedes the preceding scope deferral. Admin must be able to paste a Shopee buyer-order link, review/edit the extracted details, and save only after confirmation. Local screenshot OCR is a fallback, not a replacement for link extraction. The current candidate does not perform buyer-link lookup, and the official seller-side order API does not establish access to buyer purchase history. Do not use private endpoints, cookies, or scraping. Until an officially supported buyer-order access path is verified and the flow is implemented and tested, v0.2.1 is blocked from release.
 
 ## 2026-12-03 — v0.2.0 release authorization
 
