@@ -10,6 +10,14 @@ const manifest = JSON.parse(await readFile(resolve(distDir, '.vite/manifest.json
 const files = await readdir(assetsDir, { withFileTypes: true })
 const jsFiles = files.filter((file) => file.isFile() && file.name.endsWith('.js'))
 const cssFiles = files.filter((file) => file.isFile() && file.name.endsWith('.css'))
+const localDesignPreviewArtifacts = [
+  ...files.filter((file) => file.isFile() && /(?:hero-lotus|headphones|watch-|tablet-|shopping-bag)/i.test(file.name)).map((file) => file.name),
+  ...Object.keys(manifest).filter((key) => key.includes('design-preview')),
+]
+
+if (localDesignPreviewArtifacts.length) {
+  throw new Error(`Local-only design preview assets must not be emitted in production: ${localDesignPreviewArtifacts.join(', ')}`)
+}
 
 if (!jsFiles.length) throw new Error('No built JavaScript assets found. Run the production build first.')
 
