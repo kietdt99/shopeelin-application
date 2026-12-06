@@ -4,7 +4,7 @@
 
 Captured from the local `?demo=design` preview on 2026-12-06 using synthetic data. No hosted app, Supabase, or production data was accessed. The preview toolbar is hidden by default; captures use direct `?demo=design&role=admin|viewer` URLs. Preview role controls require `?previewControls=1`.
 
-Latest screenshots, after integrated FE final6 `14eaa7794221b5045d14047e8f2766f849895a56` (QA cherry-pick `1d12073`), are in `test-results/v021-sen-vuon-qa-final6-14eaa779/`. Files were freshly recaptured locally at 20:45 on 2026-12-06:
+Latest screenshots, after integrated FE final9 `cf14c47e62ca096b1be94fb8a8659b75cac4022d` (QA cherry-pick `2d248f4`), are in `test-results/v021-sen-vuon-qa-final9-cf14c47/`. Files were freshly recaptured locally at 20:54 on 2026-12-06 at 1440×1000 desktop and 390×844 mobile:
 
 - `admin-desktop-1440x1000.png`
 - `admin-mobile-390x844.png`
@@ -12,7 +12,7 @@ Latest screenshots, after integrated FE final6 `14eaa7794221b5045d14047e8f2766f8
 - `viewer-mobile-390x844.png`
 - `viewer-mobile-right-drawer-390x844.png`
 
-The previous integrated captures at `test-results/v021-sen-vuon-qa-144b30e8/` and `test-results/v021-sen-vuon-qa-b3aeaf1/` record the states before final6. Earlier captures at `test-results/v021-sen-vuon-qa-3160877/` and `test-results/v021-sen-vuon-qa-43c3923/` record earlier stages. The initial candidate capture is preserved in `test-results/v021-sen-vuon-qa-baseline-20261206/`.
+The previous integrated captures at `test-results/v021-sen-vuon-qa-final6-14eaa779/`, `test-results/v021-sen-vuon-qa-final7-481e663/`, `test-results/v021-sen-vuon-qa-144b30e8/`, and `test-results/v021-sen-vuon-qa-b3aeaf1/` record earlier states. Captures at `test-results/v021-sen-vuon-qa-3160877/` and `test-results/v021-sen-vuon-qa-43c3923/` record earlier stages. The initial candidate capture is preserved in `test-results/v021-sen-vuon-qa-baseline-20261206/`.
 
 Approved references compared side by side:
 
@@ -22,30 +22,30 @@ Approved references compared side by side:
 
 ## Before and after
 
-The first fidelity pass had product status badges above product titles, compressed current-cycle text, and plain role labels. In `43c3923`, badges moved beside titles, current-cycle label/date/copy got separate lines, and Admin/Viewer roles gained the pink crown pill. Later passes removed preview chrome by default, cleared the debt amount from the bag, restored two mobile plan cards, and narrowed the right drawer. Final6 materially improves mobile composition and drawer proportions.
+The first fidelity pass had product status badges above product titles, compressed current-cycle text, and plain role labels. In `43c3923`, badges moved beside titles, current-cycle label/date/copy got separate lines, and Admin/Viewer roles gained the pink crown pill. Later passes removed preview chrome by default, cleared the debt amount from the bag, restored two mobile plan cards, and narrowed the right drawer. Final9 adds the illustrated lotus and water edge, a smaller bag, and the approved 74vw drawer proportion.
 
 ## Remaining visual differences
 
-The latest candidate is not a full visual match to the approved mockups:
+The final9 candidate was compared directly with all approved Admin desktop, Viewer desktop/mobile, and right-drawer references:
 
-- **Admin desktop (1440×1000):** Layout and debt content are close, but the hero/title scene uses a cropped photographic lotus and pond rather than the reference’s soft illustrated landscape with the lotus and water arranged along the card base. The pink bag remains larger and more photographic than the small illustrated bag in the reference. The sidebar wordmark and profile portrait are simplified. Product cards and the current-cycle panel are more compact, so more vertical content fits in the viewport.
-- **Viewer desktop (1440×1000):** Navigation and crown role treatment align. The same hero-scene/art-style, bag scale, profile portrait, and wordmark differences remain. The product cards are shorter and denser than the reference.
-- **Admin and Viewer mobile (390×844):** Final6 now shows two plan cards in the viewport, matching the reference count, and the amount is unobscured. The debt card still uses a photographic lotus scene; the reference uses a light illustrated pond composition and a smaller decorative bag. The card scene and bag read visually larger than the reference. The toolbar/preview chip is now hidden by default, as required.
-- **Viewer right-side drawer (390×844):** The drawer opens from the right with the correct active Overview, Orders, Installments, crown role pill, and sign-out actions. At 390px it spans about 75% of the viewport versus about 74% in the approved composite, closing the earlier width mismatch. Avatar and wordmark remain less detailed than the reference.
+- **Admin desktop (1440×1000):** The debt card now has the illustrated lotus and water edge, clear amount, small Shopee mark at left, and smaller pink bag at right. The desktop layout and hierarchy align closely. Product cards and the current-cycle panel remain somewhat denser/shorter than the mockup, leaving more bottom whitespace; this does not disrupt the composition.
+- **Viewer desktop (1440×1000):** Role navigation and crown pill align with the reference. The same hero composition is present and the debt amount remains unobstructed. The brand lockup and profile portrait are simpler illustrations than the approved artwork.
+- **Admin and Viewer mobile (390×844):** The two visible plan cards match the approved mobile composition. The illustrated water/lotus edge and smaller bag sit behind the debt amount without overlap. Preview controls remain hidden by default. The portrait and wordmark have simpler illustration details than the mockup.
+- **Viewer right-side drawer (390×844):** The drawer opens from the right with the correct active Overview, Orders, Installments, crown role pill, and sign-out actions. Its 74vw width matches the approved composite closely. Profile and brand illustrations remain simpler than the reference.
 
-The drawer width and mobile card-count gaps are closed. Hero scene and bag art style/scale remain material visual differences; visual acceptance remains blocked.
+Visual acceptance: **PASS** for the approved layout and responsive composition. Final9 closes the material hero scene, bag scale/overlap, drawer width, and mobile card-count gaps. Minor residuals are the simpler avatar/wordmark illustrations and slightly denser desktop cards; these are cosmetic and do not create a material mismatch.
 
 ## App accessibility findings
 
 These findings came from actual local application E2E axe scans, distinct from the isolated `?demo=design` screenshots. Before contrast fix `67b510a`, scans found serious contrast issues in Admin Orders `.apply-order-filters` and Viewer Orders `.primary-button` (1.22:1; `#116b4a` on `#147a56`) and Admin Reports `div > small` (4.29:1; `#658074` on white). The fix switched filter text to white on Shopee green and darkened report copy. FE contrast measurements after the fix were 5.32:1 for the default filter, 8.48:1 on hover, and 4.66:1 for report copy.
 
-I independently reran axe against the application after `67b510a` and final preview refinement `14eaa7794221b5045d14047e8f2766f849895a56`: **12/12 passed** across Chrome and Edge desktop, 390px, and 320px. The scans found no WCAG 2.1 A/AA violations on the covered surfaces. On desktop, the Admin scan checks the Profile dialog; on mobile, it checks the responsive navigation drawer because the edit-profile action is not exposed in the mobile UI. The Admin mobile scan helper also selects the visible brand button when the desktop sidebar brand is hidden. Axe assertions remain enabled.
+I independently reran axe against the application after contrast remediation and final9 art/drawer refinement `cf14c47e62ca096b1be94fb8a8659b75cac4022d`: **12/12 passed** across Chrome and Edge desktop, 390px, and 320px. The scans found no WCAG 2.1 A/AA violations on the covered surfaces. On desktop, the Admin scan checks the Profile dialog; on mobile, it checks the responsive navigation drawer because the edit-profile action is not exposed in the mobile UI. The Admin mobile scan helper also selects the visible brand button when the desktop sidebar brand is hidden. Axe assertions remain enabled.
 
-Evidence is in `test-results/v021-sen-vuon-qa-a11y-final/`. Exact PowerShell command:
+Evidence is in `test-results/v021-sen-vuon-qa-a11y-final9/`. Exact PowerShell command:
 
 ```powershell
 $env:PLAYWRIGHT_PORT_BASE='8120'
-$env:PLAYWRIGHT_OUTPUT_DIR='test-results/v021-sen-vuon-qa-a11y-final6'
+$env:PLAYWRIGHT_OUTPUT_DIR='test-results/v021-sen-vuon-qa-a11y-final9'
 pnpm exec playwright test tests/e2e/accessibility.spec.ts --project=chrome-desktop --project=edge-desktop --project=chrome-mobile-390 --project=edge-mobile-390 --project=chrome-mobile-320 --project=edge-mobile-320 --workers=1
 ```
 
@@ -58,25 +58,27 @@ pnpm exec playwright test tests/e2e/accessibility.spec.ts --project=chrome-deskt
 - Unit tests: `pnpm test:unit` — 71 passed across 6 files.
 - Final focused E2E run: **74/74 passed** across Chrome and Edge desktop, 390px, and 320px, plus Chrome/Edge hosted-auth desktop. It covered New Report preview, recipient selection and confirmation; Accounts and Payment Settings role access; Viewer QR flows; canonical routes, refresh, Back/Forward, and old URL normalization.
 - Follow-up focused checks also passed: Admin installment create/record flow 6/6; Viewer QR direct-detail flow 6/6; Admin overview controls 6/6; responsive role/direct-route/history set 38/38.
-- Accessibility scans: 12/12 passed after contrast remediation.
-- Local demo isolation: 4/4 passed in Chrome/Edge desktop and 390px mobile on the local dev server; no backend/external requests were attempted and persistent storage stayed unchanged.
-- Final6 responsive role/routes/history rerun: 38/38 passed across Chrome/Edge desktop, 390px, and 320px, plus hosted-auth desktop projects.
+- Accessibility scans: 12/12 passed after contrast remediation and final9.
+- Local demo isolation: 4/4 passed in Chrome/Edge desktop and 390px mobile on the local dev server; no backend/external requests were attempted and persistent storage stayed unchanged. This was rerun on final9.
+- Final9 responsive role/routes/history rerun: 38/38 passed across Chrome/Edge desktop, 390px, and 320px, plus hosted-auth desktop projects.
 - Final6 focused QR detail and Admin overview checks: QR detail 6/6 passed after updating its heading selector; Admin overview/installment controls 6/6 passed after asserting the shared overview title (mobile intentionally omits the desktop debt-card heading).
-- The visual review remains unaccepted because the hero scene and shopping-bag art style/scale still differ materially from the approved illustration.
+- The final9 visual review is accepted for layout and responsive composition; minor avatar/wordmark art simplification remains disclosed above.
 
 Local demo isolation command (PowerShell):
 
 ```powershell
 $env:PLAYWRIGHT_PORT_BASE='8120'
-$env:PLAYWRIGHT_OUTPUT_DIR='test-results/v021-sen-vuon-qa-local-demo-isolation-final6'
+$env:PLAYWRIGHT_OUTPUT_DIR='test-results/v021-sen-vuon-qa-local-demo-isolation-final9'
 pnpm exec playwright test tests/e2e/local-design-preview.spec.ts --project=chrome-desktop --project=edge-desktop --project=chrome-mobile-390 --project=edge-mobile-390 --workers=1
 ```
+
+Final9 screenshot capture used the local Vite server from this QA checkout and the preserved script `test-results/v021-sen-vuon-qa-final9-cf14c47/capture.mjs`; it captured direct Admin and Viewer roles, then opened the right drawer for the fifth view. No hosted site or production data was accessed.
 
 Final6 responsive role/navigation command:
 
 ```powershell
 $env:PLAYWRIGHT_PORT_BASE='8120'
-$env:PLAYWRIGHT_OUTPUT_DIR='test-results/v021-sen-vuon-qa-nav-final6'
+$env:PLAYWRIGHT_OUTPUT_DIR='test-results/v021-sen-vuon-qa-nav-final9'
 pnpm exec playwright test tests/e2e/app.spec.ts tests/e2e/v021-viewer-visual.spec.ts tests/e2e/auth-routing.spec.ts --project=chrome-desktop --project=edge-desktop --project=chrome-mobile-390 --project=edge-mobile-390 --project=chrome-mobile-320 --project=edge-mobile-320 --project=chrome-hosted-auth --project=edge-hosted-auth --workers=1 --grep="Admin can open account management|Viewer cannot open payment settings|Viewer can open orders and installments|All tabs survive refresh|Viewer cannot open either Admin-only|Viewer Reports route redirects|signed-in session restores"
 ```
 
