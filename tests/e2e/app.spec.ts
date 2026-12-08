@@ -127,7 +127,7 @@ test('sidebar is a distinct panel with profile and version in its footer', async
   const sidebar = page.locator('.sidebar')
   if ((page.viewportSize()?.width ?? 0) <= 760) {
     await expect(sidebar).toBeHidden()
-    const identity = page.getByRole('button', { name: 'Mở Hồ Sơ', exact: true })
+    const identity = page.getByRole('button', { name: /Mở Hồ Sơ của Bé Kịt Thần Kỳ, Admin/ })
     await expect(identity).toBeVisible()
     await expect(identity).toContainText('Bé Kịt Thần Kỳ')
     await expect(identity).toContainText('Admin')
@@ -255,7 +255,7 @@ test('mobile Viewer identity stays visible and drawer exposes only Viewer naviga
   await page.setViewportSize({ width: 390, height: 844 })
   await signIn(page, 'viewer')
 
-  const identity = page.getByRole('button', { name: 'Mở Hồ Sơ', exact: true })
+  const identity = page.getByRole('button', { name: /Mở Hồ Sơ của Tester Quèn, Viewer/ })
   await expect(identity).toContainText('Tester Quèn')
   await expect(identity).toContainText('Viewer')
   await expect(identity.locator('img')).toHaveAttribute('src', /sen-vuon-avatar-male\.webp/)
@@ -367,7 +367,7 @@ test('Viewer cannot open payment settings and sees only the QR image and saved n
   await expect(navigation.getByRole('button', { name: 'Quản Lý Thanh Toán', exact: true })).toHaveCount(0)
   if (await page.getByRole('dialog', { name: 'Menu ShopeeLin' }).isVisible()) await page.getByRole('dialog', { name: 'Menu ShopeeLin' }).getByRole('button', { name: 'Đóng menu' }).click()
   await expect(page).toHaveURL(appRootUrl(page))
-  await page.getByRole('button', { name: 'Thanh Toán', exact: true }).click()
+  await page.getByRole('button', { name: /^(?:Thanh Toán|Mở mã QR thanh toán dư nợ Shopee)$/ }).click()
   const paymentDialog = page.getByRole('dialog', { name: 'Thanh toán' })
   await expect(paymentDialog).toBeVisible()
   const qrImage = paymentDialog.getByRole('img', { name: 'Ảnh QR thanh toán' })
@@ -423,7 +423,7 @@ test('Admin can upload a payment image and save a trimmed note that Viewer sees'
   await mockSupabase(viewerPage, 'viewer', { orders: [order], paymentSettings: mock.paymentSettings })
   await viewerPage.goto('/')
   await signIn(viewerPage, 'viewer')
-  await viewerPage.getByRole('button', { name: 'Thanh Toán', exact: true }).click()
+  await viewerPage.getByRole('button', { name: /^(?:Thanh Toán|Mở mã QR thanh toán dư nợ Shopee)$/ }).click()
   await expect(viewerPage.locator('.payment-note')).toHaveText(updatedNote)
   await viewerContext.close()
 })
@@ -630,7 +630,7 @@ test('Viewer overview payment action aligns responsively without overflow or ove
   await expectNoHorizontalOverflow()
 
   const card = page.locator('.overview-debt-card:visible, .mobile-shopee-debt-card:visible, .v020-debt-card--featured:visible').first()
-  const paymentAction = card.getByRole('button', { name: 'Thanh Toán', exact: true })
+  const paymentAction = card.getByRole('button', { name: /^(?:Thanh Toán|Mở mã QR thanh toán dư nợ Shopee)$/ })
   await expect(paymentAction).toBeVisible()
   const layout = await page.evaluate(() => {
     const card = Array.from(document.querySelectorAll<HTMLElement>('.overview-debt-card, .mobile-shopee-debt-card, .v020-debt-card--featured')).find((element) => element.getClientRects().length > 0)!
@@ -831,8 +831,13 @@ test('Viewer sees an installment plan with no payment history', async ({ page })
   await navigateToAppTab(page, 'installments')
 
   await expect(page.getByText('S25 Ultra')).toBeVisible()
-  await expect(page.getByText('Đã góp 0 ₫ / 20.000.000 ₫')).toBeVisible()
-  await expect(page.locator('.payment-history > *')).toHaveCount(0)
+  const plan = page.locator('.installment-plan-card').filter({ has: page.getByRole('heading', { name: 'S25 Ultra', exact: true }) })
+  await expect(plan.locator('.installment-plan-progress-copy')).toContainText('0 ₫ / 20.000.000 ₫')
+  const history = plan.locator('details.installment-payment-history')
+  await expect(history.locator('summary')).toContainText('Lịch sử góp')
+  await expect(history.locator('summary')).toContainText('0 lần')
+  await history.locator('summary').click()
+  await expect(history.locator('.installment-no-payment-history')).toHaveText('Chưa ghi nhận lần góp nào.')
 })
 
 test('Admin creates an installment plan, rejects overpayment in the dialog, and records a contribution', async ({ page }) => {
