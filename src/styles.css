@@ -705,15 +705,20 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .tabs .tab.active svg { color: var(--lotus-green); }
 .sidebar-footer { gap: 10px; }
 .sidebar-profile {
+  grid-template-columns: 54px minmax(0, 1fr);
+  justify-items: start;
+  align-items: center;
   gap: 9px;
   padding: 15px 11px 12px;
   border-color: #e8eee9;
   border-radius: 18px;
   background: linear-gradient(145deg, #f7fcf9, #fff7fa);
 }
-.sidebar-avatar { width: 64px; height: 64px; border-color: #fff; box-shadow: 0 0 0 1px #c9e8d8; }
+.sidebar-avatar { grid-row: 1; width: 50px; height: 50px; border-color: #fff; box-shadow: 0 0 0 1px #c9e8d8; }
+.sidebar-profile-meta { grid-column: 2; grid-row: 1; width: 100%; }
+.sidebar-profile-actions { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .profile-avatar-fallback { overflow: hidden; }
-.sidebar-profile-role { color: #52675d; }
+.sidebar-profile-role { padding: 2px 9px; border-radius: 999px; color: #35554a; background: #e7f5ec; }
 .sidebar-action {
   min-height: 42px;
   border-color: #dce9e2;
@@ -1609,7 +1614,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 }
 .app-shell-viewer .v020-debt-card--installment .v020-debt-card__icon > .sen-vuon-product-image { display: block; width: 100%; height: 100%; border-radius: 13px; }
 .overview-page-heading .mobile-lotus-watermark { position: absolute; z-index: 0; top: -24px; right: 0; width: min(38%, 270px); height: 130px; opacity: .72; }
-.overview-debt-card > button { position: absolute; top: 20px; right: 34%; width: 44px; min-height: 44px; padding: 0; border-radius: 50%; color: var(--lotus-forest); background: #e5f7ed; font-size: 0; box-shadow: none; }
+.overview-debt-card > button { position: absolute; top: 20px; right: 24px; width: 44px; min-height: 44px; padding: 0; border-radius: 50%; color: var(--lotus-forest); background: #e5f7ed; font-size: 0; box-shadow: none; }
 .overview-debt-card > button:hover { color: #fff; background: var(--lotus-green); }
 @media (max-width: 760px) {
   .mobile-overview-heading .mobile-lotus-watermark { top: 0; right: 0; width: min(52%, 190px); height: 86px; opacity: .68; }
