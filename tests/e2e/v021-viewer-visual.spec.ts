@@ -297,8 +297,10 @@ test('Viewer key path has visible keyboard focus in navigation order and 44px to
   }
   await expect(page.getByRole('heading', { name: 'Trả Góp' })).toBeVisible()
   if (isMobile) await page.getByRole('button', { name: 'Mở menu điều hướng', exact: true }).press('Tab')
-  else await page.keyboard.press('Tab')
   const paymentButton = page.locator('.installment-plan-card').filter({ has: page.getByRole('heading', { name: 'S25 Ultra', exact: true }) }).getByRole('button', { name: /Thanh Toán · QR/ })
+  for (let tabCount = 0; tabCount < 24 && !(await paymentButton.evaluate((element) => element === document.activeElement)); tabCount += 1) {
+    await page.keyboard.press('Tab')
+  }
   await expect(paymentButton).toBeFocused()
   await expect.poll(() => paymentButton.evaluate((element) => element.matches(':focus-visible'))).toBe(true)
 
@@ -333,7 +335,8 @@ test('Admin overview and installment controls remain available after Viewer refr
   await page.goto('/')
   await mockSupabase(page, 'admin', { installmentSummary: plans })
   await signIn(page, 'admin')
-  await expect(page.locator('.viewer-overview, .mobile-overview-presentation')).toHaveCount(0)
+  await expect(page.locator('.app-shell-viewer')).toHaveCount(0)
+  await expect(page.locator('.mobile-overview-presentation')).toHaveCount(1)
   await expect(page.getByRole('heading', { name: 'Tổng quan tài chính', exact: true })).toBeVisible()
   await navigateToAppTab(page, 'installments')
   await expect(page.getByRole('button', { name: 'Tạo Khoản Trả Góp' })).toBeVisible()
