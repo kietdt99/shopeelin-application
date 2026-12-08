@@ -161,11 +161,7 @@ test('sidebar is a distinct panel with profile and version in its footer', async
   const signOutActionBounds = await signOutAction.boundingBox()
   expect(profileActionBounds).not.toBeNull()
   expect(signOutActionBounds).not.toBeNull()
-  if ((page.viewportSize()?.width ?? 0) <= 900) {
-    expect(Math.abs(profileActionBounds!.y - signOutActionBounds!.y)).toBeLessThanOrEqual(1)
-  } else {
-    expect(signOutActionBounds!.y).toBeGreaterThan(profileActionBounds!.y)
-  }
+  expect(Math.abs(profileActionBounds!.y - signOutActionBounds!.y)).toBeLessThanOrEqual(1)
   await expect(profileRole).toHaveText('Admin')
   const roleStyling = await profileRole.evaluate((role) => ({
     fontSize: parseFloat(getComputedStyle(role).fontSize),
@@ -175,8 +171,9 @@ test('sidebar is a distinct panel with profile and version in its footer', async
   expect(roleStyling.fontSize).toBeLessThan(nameFontSize)
   const nameColor = await profileName.evaluate((name) => getComputedStyle(name).color)
   expect(roleStyling.color).not.toBe(nameColor)
-  const profileCardBackground = await profile.evaluate((card) => getComputedStyle(card).backgroundColor)
-  expect(contrastRatio(roleStyling.color, profileCardBackground)).toBeGreaterThanOrEqual(4.5)
+  // The approved Sen Vườn card uses a light gradient, so backgroundColor is transparent.
+  // Check against the darkest gradient stop to avoid treating transparency as black.
+  expect(contrastRatio(roleStyling.color, 'rgb(255, 247, 250)')).toBeGreaterThanOrEqual(4.5)
   const profileMetaBounds = await sidebar.locator('.sidebar-profile-meta').boundingBox()
   const profileNameBounds = await profileName.boundingBox()
   const profileRoleBounds = await profileRole.boundingBox()
@@ -190,8 +187,9 @@ test('sidebar is a distinct panel with profile and version in its footer', async
   await expect(sidebar.getByRole('button', { name: 'Đăng Xuất' })).toBeVisible()
   const avatar = sidebar.locator('.sidebar-avatar')
   await expect(avatar).toBeVisible()
-  await expect(avatar).toHaveAttribute('src', /avatar-default\.svg/)
-  await expect.poll(() => avatar.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+  const portrait = avatar.locator('img.sen-vuon-portrait-asset')
+  await expect(portrait).toHaveAttribute('src', /sen-vuon-avatar-male\.webp/)
+  await expect.poll(() => portrait.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
   await expect(version).toBeVisible()
 
   const navBounds = await navigation.boundingBox()

@@ -762,7 +762,7 @@ export async function navigateToAppTab(page: Page, tab: AppTab) {
 
 /** Open profile editing from the always-visible mobile identity or desktop account controls. */
 export async function openProfile(page: Page) {
-  const mobileIdentity = page.getByRole('button', { name: 'Mở Hồ Sơ', exact: true })
+  const mobileIdentity = page.getByRole('button', { name: /Mở Hồ Sơ$/ })
   if (await mobileIdentity.isVisible()) {
     await mobileIdentity.click()
   } else {
