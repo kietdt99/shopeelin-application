@@ -906,9 +906,10 @@ function TabButton({ active, onClick, icon, label }: { active: boolean; onClick:
 }
 
 function MobileAppHeader({ profile, triggerRef, expanded, onMenu, onHome, onEditProfile }: { profile: Profile; triggerRef: React.RefObject<HTMLButtonElement>; expanded: boolean; onMenu: () => void; onHome: () => void; onEditProfile: () => void }) {
+  const roleLabel = profile.role === 'admin' ? 'Admin' : 'Viewer'
   return <header className="mobile-app-header" {...(expanded ? { inert: '' } as unknown as React.HTMLAttributes<HTMLElement> : {})} aria-hidden={expanded || undefined}>
     <button className="mobile-brand" type="button" aria-label="ShopeeLin - Tổng Quan" onClick={onHome}><BrandLogo size="compact" /></button>
-    <button className="mobile-header-account" type="button" aria-label="Mở Hồ Sơ" onClick={onEditProfile}><SignedProfileAvatar profile={profile} className="mobile-header-avatar" /><span><strong>{profile.full_name}</strong><small>{profile.role === 'admin' ? 'Admin' : 'Viewer'}</small></span></button>
+    <button className="mobile-header-account" type="button" aria-label={`Mở Hồ Sơ của ${profile.full_name}, ${roleLabel}`} onClick={onEditProfile}><SignedProfileAvatar profile={profile} className="mobile-header-avatar" /><span><strong>{profile.full_name}</strong><small>{roleLabel}</small></span></button>
     <button ref={triggerRef} className="mobile-menu-trigger" type="button" aria-label={expanded ? 'Menu điều hướng đang mở' : 'Mở menu điều hướng'} aria-haspopup="dialog" aria-expanded={expanded} onClick={onMenu}><Menu size={24} /></button>
   </header>
 }
