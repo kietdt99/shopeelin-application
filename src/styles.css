@@ -713,7 +713,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 }
 .sidebar-avatar { width: 64px; height: 64px; border-color: #fff; box-shadow: 0 0 0 1px #c9e8d8; }
 .profile-avatar-fallback { overflow: hidden; }
-.sidebar-profile-role { color: var(--lotus-muted); }
+.sidebar-profile-role { color: #52675d; }
 .sidebar-action {
   min-height: 42px;
   border-color: #dce9e2;
