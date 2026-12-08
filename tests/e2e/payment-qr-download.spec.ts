@@ -10,7 +10,12 @@ const configuredQr = {
 
 async function openViewerPaymentDialog(page: import('@playwright/test').Page) {
   await signIn(page, 'viewer')
-  await page.getByRole('button', { name: 'Thanh Toán', exact: true }).click()
+  const desktopAction = page.getByRole('button', { name: 'Mở mã QR thanh toán dư nợ Shopee' })
+  if (await desktopAction.isVisible()) {
+    await desktopAction.click()
+  } else {
+    await page.locator('.mobile-shopee-debt-card').getByRole('button', { name: 'Thanh Toán', exact: true }).click()
+  }
   return page.getByRole('dialog', { name: 'Thanh toán' })
 }
 
@@ -64,9 +69,16 @@ test('Viewer without a configured QR sees a useful empty state and no download a
   await page.goto(`http://127.0.0.1:${configuredPort + 2}/`)
 
   await signIn(page, 'viewer')
-  const debtCard = page.locator('.v020-debt-card').filter({ has: page.getByRole('heading', { name: 'Dư nợ Shopee' }) })
-  await expect(debtCard.getByText('Chưa có ảnh QR thanh toán.')).toBeVisible()
-  await expect(debtCard.getByRole('button', { name: 'Thanh Toán', exact: true })).toBeDisabled()
+  if ((page.viewportSize()?.width ?? 1280) < 761) {
+    const debtCard = page.locator('.mobile-shopee-debt-card')
+    await expect(debtCard.getByText('5.000 ₫')).toBeVisible()
+    await expect(debtCard.getByRole('button', { name: 'Thanh Toán', exact: true })).toBeDisabled()
+  } else {
+    const debtCard = page.locator('.overview-debt-card')
+    await expect(debtCard.getByRole('heading', { name: 'Công nợ Shopee' })).toBeVisible()
+    await expect(debtCard.getByText('Admin chưa thiết lập QR thanh toán.')).toBeVisible()
+    await expect(debtCard.getByRole('button', { name: 'Mở mã QR thanh toán dư nợ Shopee' })).toBeDisabled()
+  }
   await expect(page.getByRole('dialog', { name: 'Thanh toán' })).toHaveCount(0)
 })
 

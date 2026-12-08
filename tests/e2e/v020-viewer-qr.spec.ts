@@ -20,14 +20,20 @@ test('Viewer gets direct detail navigation and each eligible plan opens its own 
   await signIn(page, 'viewer')
 
   await expect(page.getByRole('heading', { name: 'Tổng quan tài chính' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: /Khoản màu hổ phách/ }).first()).toBeVisible()
+  const overviewPlans = page.locator('.overview-installment-card')
+  await expect(overviewPlans).toHaveCount(4)
+  const mobileOverviewPlans = page.locator('.mobile-installment-card')
+  await expect(mobileOverviewPlans).toHaveCount(4)
+  if ((page.viewportSize()?.width ?? 1280) < 761) {
+    await expect(mobileOverviewPlans.filter({ hasText: 'Khoản màu hổ phách' })).toBeVisible()
+  } else {
+    await expect(overviewPlans.filter({ hasText: 'Khoản màu hổ phách' })).toBeVisible()
+    await expect(page.locator('.overview-debt-card').getByRole('button', { name: 'Mở mã QR thanh toán dư nợ Shopee' })).toBeDisabled()
+  }
+  await expect(page.locator('.installment-qr-transfer-note')).toHaveCount(0)
   const navigation = await openAppNavigation(page)
   await expect(navigation.getByRole('button', { name: 'Quản Lý Tài Khoản', exact: true })).toHaveCount(0)
   await expect(navigation.getByRole('button', { name: 'Quản Lý Thanh Toán', exact: true })).toHaveCount(0)
-  await expect(page.locator('.v020-debt-card').filter({ hasText: 'Khoản màu hổ phách' }).locator('.installment-qr-overage-warning')).toHaveCount(0)
-  await expect(page.locator('.v020-debt-card').filter({ hasText: 'Khoản màu lam' }).locator('.v020-debt-card__support')).toContainText(overageWarning)
-  await expect(page.locator('.v020-debt-card').filter({ hasText: 'Khoản màu ngọc' }).locator('.v020-debt-card__support')).toContainText('không tự đối soát phần chênh lệch')
-  await expect(page.locator('.v020-debt-card').filter({ hasText: 'Khoản màu ngà' }).locator('.installment-qr-overage-warning')).toHaveCount(0)
   await expect(navigation.getByRole('button', { name: 'Đơn Hàng' })).toBeVisible()
   await expect(navigation.getByRole('button', { name: 'Trả Góp' })).toBeVisible()
   await expect(page.locator('details.viewer-detail-navigation')).toHaveCount(0)
@@ -110,7 +116,7 @@ test('Android QR dialog explains Downloads and shares the original image when fi
   })
 })
 
-test('Viewer decodes distinct transfer notes from each plan QR in overview, details, and its payment dialog', async ({ page }) => {
+test('Viewer sees each plan transfer note only on installment details and its payment dialog', async ({ page }) => {
   const noteA = 'be Lin tra gop s25u'
   const noteB = 'different plan QR note 02'
   const pathA = 'viewer/projector-plan-qr.png'
@@ -126,12 +132,16 @@ test('Viewer decodes distinct transfer notes from each plan QR in overview, deta
   })
   await signIn(page, 'viewer')
 
-  const projectorSummary = page.locator('.v020-debt-card').filter({ hasText: 'Projector Plan' })
-  const cameraSummary = page.locator('.v020-debt-card').filter({ hasText: 'Camera Plan' })
-  await expect(projectorSummary.locator('.v020-debt-card__support')).toContainText(noteA)
-  await expect(projectorSummary.locator('.v020-debt-card__support')).not.toContainText(noteB)
-  await expect(cameraSummary.locator('.v020-debt-card__support')).toContainText(noteB)
-  await expect(cameraSummary.locator('.v020-debt-card__support')).not.toContainText(noteA)
+  if ((page.viewportSize()?.width ?? 1280) < 761) {
+    await expect(page.locator('.mobile-installment-card').filter({ hasText: 'Projector Plan' })).toBeVisible()
+    await expect(page.locator('.mobile-installment-card').filter({ hasText: 'Camera Plan' })).toBeVisible()
+  } else {
+    await expect(page.locator('.overview-installment-card').filter({ hasText: 'Projector Plan' })).toBeVisible()
+    await expect(page.locator('.overview-installment-card').filter({ hasText: 'Camera Plan' })).toBeVisible()
+  }
+  await expect(page.locator('.installment-qr-transfer-note')).toHaveCount(0)
+  await expect(page.getByText(noteA, { exact: true })).toHaveCount(0)
+  await expect(page.getByText(noteB, { exact: true })).toHaveCount(0)
   await expect(page.getByText(/TPBank|0389 2649 401/)).toHaveCount(0)
 
   await navigateToAppTab(page, 'installments')
@@ -151,9 +161,12 @@ test('Viewer missing plan QR has an explicit unavailable dialog state', async ({
     installmentSummary: [{ id: 'plan-unconfigured', name: 'Khoản chưa cài QR', total_amount: 50_000, total_paid: 0, payment_qr_image_path: null }],
   })
   await signIn(page, 'viewer')
-  const card = page.locator('.v020-debt-card').filter({ hasText: 'Khoản chưa cài QR' })
-  await expect(card.getByText('Admin chưa thiết lập QR cho khoản này.')).toBeVisible()
-  await expect(card.getByRole('button', { name: 'Thanh Toán' })).toHaveCount(0)
+  if ((page.viewportSize()?.width ?? 1280) < 761) {
+    await expect(page.locator('.mobile-installment-card').filter({ hasText: 'Khoản chưa cài QR' })).toBeVisible()
+  } else {
+    await expect(page.locator('.overview-installment-card').filter({ hasText: 'Khoản chưa cài QR' })).toBeVisible()
+  }
+  await expect(page.locator('.installment-qr-transfer-note')).toHaveCount(0)
   await navigateToAppTab(page, 'installments')
   await expect(page.getByText('Admin chưa thiết lập QR cho khoản này.')).toBeVisible()
   await expect(page.getByRole('button', { name: /Thanh Toán · QR/ })).toHaveCount(0)
@@ -174,7 +187,8 @@ test('configured QR signed-URL failures are retriable and never misreported as m
   })
   await signIn(page, 'viewer')
 
-  const transientCard = page.locator('.v020-debt-card').filter({ hasText: 'Khoản cần thử lại' })
+  await navigateToAppTab(page, 'installments')
+  const transientCard = page.locator('.installment-plan-card').filter({ hasText: 'Khoản cần thử lại' })
   await expect(transientCard.getByText(/QR đã được thiết lập nhưng hiện chưa tải được/)).toBeVisible()
   await expect(transientCard.getByText('Admin chưa thiết lập QR cho khoản này.')).toHaveCount(0)
   const countSignRequests = (path: string) => mock.requests.filter((request) => request.method === 'POST' && request.path === `/storage/v1/object/sign/payment-qr/${path}`).length
@@ -187,7 +201,7 @@ test('configured QR signed-URL failures are retriable and never misreported as m
   await dialog.getByRole('button', { name: 'Đóng' }).click()
 
   for (const [name, path] of [['Khoản lỗi liên tục', persistentPath], ['Khoản URL rỗng', emptyPath]] as const) {
-    const card = page.locator('.v020-debt-card').filter({ hasText: name })
+    const card = page.locator('.installment-plan-card').filter({ hasText: name })
     await expect(card.getByText(/QR đã được thiết lập nhưng hiện chưa tải được/)).toBeVisible()
     await expect(card.getByText('Admin chưa thiết lập QR cho khoản này.')).toHaveCount(0)
     const beforeRetry = countSignRequests(path)
@@ -210,8 +224,9 @@ test('configured QR signed-URL failures are retriable and never misreported as m
 test('Viewer QR dialog supports keyboard focus, Escape restore, and reduced motion', async ({ page }) => {
   await mockSupabase(page, 'viewer', { installmentSummary: [planFixtures[0]] })
   await signIn(page, 'viewer')
-  const card = page.locator('.v020-debt-card').filter({ hasText: 'Khoản màu hổ phách' })
-  const payButton = card.getByRole('button', { name: 'Thanh Toán' })
+  await navigateToAppTab(page, 'installments')
+  const card = page.locator('.installment-plan-card').filter({ has: page.getByRole('heading', { name: 'Khoản màu hổ phách', exact: true }) })
+  const payButton = card.getByRole('button', { name: /Thanh Toán · QR/ })
   await payButton.focus()
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await payButton.click()
@@ -233,10 +248,18 @@ test('Viewer overview and QR fit 320x568, 390x844, and desktop without horizonta
 
   for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 1440, height: 900 }]) {
     await page.setViewportSize(viewport)
+    await navigateToAppTab(page, 'overview')
     await expectNoHorizontalOverflow()
-    const card = page.locator('.v020-debt-card').filter({ hasText: 'Khoản màu hổ phách' })
+    await expect(page.getByRole('heading', { name: 'Tổng quan tài chính' }).first()).toBeVisible()
+    if (viewport.width < 761) {
+      await expect(page.locator('.mobile-installment-card').filter({ hasText: 'Khoản màu hổ phách' })).toBeVisible()
+    } else {
+      await expect(page.locator('.overview-installment-card').filter({ hasText: 'Khoản màu hổ phách' })).toBeVisible()
+    }
+    await navigateToAppTab(page, 'installments')
+    const card = page.locator('.installment-plan-card').filter({ has: page.getByRole('heading', { name: 'Khoản màu hổ phách', exact: true }) })
     await expect(card).toBeVisible()
-    await card.getByRole('button', { name: 'Thanh Toán' }).click()
+    await card.getByRole('button', { name: /Thanh Toán · QR/ }).click()
     const dialog = page.getByRole('dialog', { name: 'Thanh Toán · Khoản màu hổ phách' })
     await expect(dialog).toBeVisible()
     await expectNoHorizontalOverflow()
