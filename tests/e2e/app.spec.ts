@@ -127,7 +127,7 @@ test('sidebar is a distinct panel with profile and version in its footer', async
   const sidebar = page.locator('.sidebar')
   if ((page.viewportSize()?.width ?? 0) <= 760) {
     await expect(sidebar).toBeHidden()
-    const identity = page.getByRole('button', { name: /Mở Hồ Sơ của Bé Kịt Thần Kỳ, Admin/ })
+    const identity = page.getByRole('button', { name: /Bé Kịt Thần Kỳ Admin — Mở Hồ Sơ/ })
     await expect(identity).toBeVisible()
     await expect(identity).toContainText('Bé Kịt Thần Kỳ')
     await expect(identity).toContainText('Admin')
@@ -255,7 +255,7 @@ test('mobile Viewer identity stays visible and drawer exposes only Viewer naviga
   await page.setViewportSize({ width: 390, height: 844 })
   await signIn(page, 'viewer')
 
-  const identity = page.getByRole('button', { name: /Mở Hồ Sơ của Tester Quèn, Viewer/ })
+  const identity = page.getByRole('button', { name: /Tester Quèn Viewer — Mở Hồ Sơ/ })
   await expect(identity).toContainText('Tester Quèn')
   await expect(identity).toContainText('Viewer')
   await expect(identity.locator('img')).toHaveAttribute('src', /sen-vuon-avatar-male\.webp/)
