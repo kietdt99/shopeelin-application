@@ -891,6 +891,8 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
     box-shadow: 0 7px 22px rgba(31, 90, 65, .06);
     backdrop-filter: blur(14px);
   }
+  /* Keep dialogs above the sticky app header so close and submit controls stay reachable. */
+  .dialog-backdrop { z-index: 90; }
   .mobile-brand { display: inline-flex; min-width: 0; align-items: center; justify-self: start; padding: 0; border: 0; background: transparent; }
   .mobile-brand .shopeelin-brand { gap: 5px; font-size: clamp(.92rem,4.4vw,1.08rem); }
   .mobile-brand .shopeelin-brand__mark { width: 32px; height: 32px; }
