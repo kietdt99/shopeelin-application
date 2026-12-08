@@ -17,8 +17,8 @@ function jwtWithRole(role: string) {
 }
 
 describe('preview Vite build configuration', () => {
-  it('keeps the production Pages path by default while allowing a separate root-host path', () => {
-    expect(resolveViteBasePath('build')).toBe('/shopee-lin/')
+  it('uses the root Vercel path by default while allowing a separate preview-host path', () => {
+    expect(resolveViteBasePath('build')).toBe('/')
     expect(resolveViteBasePath('serve')).toBe('/')
     expect(resolveViteBasePath('build', '/')).toBe('/')
     expect(resolveViteBasePath('build', '/customer-preview/')).toBe('/customer-preview/')

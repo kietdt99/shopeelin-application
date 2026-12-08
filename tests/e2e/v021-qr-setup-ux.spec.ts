@@ -1,4 +1,4 @@
-import { expect, mockSupabase, signIn, test, type MockInstallmentSummary } from './fixtures'
+import { expect, mockSupabase, signIn, test, navigateToAppTab, type MockInstallmentSummary } from './fixtures'
 import { createQrPng, createQrPngWithTransferNote } from './qr-image-fixtures'
 import QRCode from 'qrcode'
 
@@ -90,7 +90,7 @@ async function openAdminQrSettings(page: import('@playwright/test').Page, option
     failRpc: options.failRpc,
   })
   await signIn(page, 'admin')
-  await page.getByRole('button', { name: 'Thanh Toán', exact: true }).click()
+  await navigateToAppTab(page, 'payments')
   return mock
 }
 

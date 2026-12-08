@@ -1,4 +1,4 @@
-import { test as base, expect, type Page } from '@playwright/test'
+import { test as base, expect, type Locator, type Page } from '@playwright/test'
 
 export type TestRole = 'admin' | 'viewer'
 export type MockOrder = {
@@ -34,6 +34,7 @@ export type MockInstallmentSummary = { id: string; name: string; total_amount: n
 type MockInstallmentPayment = { id: string; plan_id: string; paid_at: string; amount: number; note: string | null }
 type MockPaymentSettings = { singleton: true; note: string; qr_image_path: string | null; installment_qr_image_path?: string | null; updated_at: string; updated_by: string | null }
 type MockSeed = {
+  viewerDisplayName?: string
   orders?: MockOrder[]
   cycles?: MockCycle[]
   payments?: MockPayment[]
@@ -97,7 +98,11 @@ export async function mockSupabase(page: Page, role: TestRole, seed: MockSeed = 
     user,
   }
   const state = {
-    profiles: profiles.map((profile) => ({ ...profile, avatar_path: null as string | null })),
+    profiles: profiles.map((profile) => ({
+      ...profile,
+      full_name: profile.id === userIds.viewer ? seed.viewerDisplayName ?? profile.full_name : profile.full_name,
+      avatar_path: null as string | null,
+    })),
     orders: [...(seed.orders ?? [])],
     cycles: [...(seed.cycles ?? [])],
     payments: [...(seed.payments ?? [])],
@@ -725,6 +730,56 @@ export const test = base.extend<{
 
 export { expect }
 
+export type AppTab = 'overview' | 'orders' | 'installments' | 'reports' | 'accounts' | 'payments'
+
+/** Open the visible navigation surface for either the desktop sidebar or mobile drawer. */
+export async function openAppNavigation(page: Page): Promise<Locator> {
+  const existingDrawer = page.getByRole('dialog', { name: 'Menu ShopeeLin' })
+  if (await existingDrawer.isVisible()) return existingDrawer.getByRole('navigation', { name: 'Điều hướng chính' })
+  const menuTrigger = page.getByRole('button', { name: 'Mở menu điều hướng', exact: true })
+  if (await menuTrigger.isVisible()) {
+    await menuTrigger.click()
+    const drawer = page.getByRole('dialog', { name: 'Menu ShopeeLin' })
+    await expect(drawer).toBeVisible()
+    return drawer.getByRole('navigation', { name: 'Điều hướng chính' })
+  }
+  return page.locator('.sidebar').getByRole('navigation')
+}
+
+/** Navigate by logical destination while allowing Admin and Viewer wording. */
+export async function navigateToAppTab(page: Page, tab: AppTab) {
+  const names: Record<AppTab, string | RegExp> = {
+    overview: 'Tổng Quan',
+    orders: /^(?:Quản Lý )?Đơn Hàng$/,
+    installments: /^(?:Quản Lý )?Trả Góp$/,
+    reports: 'Quản Lý Báo Cáo',
+    accounts: 'Quản Lý Tài Khoản',
+    payments: 'Quản Lý Thanh Toán',
+  }
+  const navigation = await openAppNavigation(page)
+  await navigation.getByRole('button', { name: names[tab], exact: true }).click()
+}
+
+/** Open profile editing from the always-visible mobile identity or desktop account controls. */
+export async function openProfile(page: Page) {
+  const mobileIdentity = page.getByRole('button', { name: /Mở Hồ Sơ$/ })
+  if (await mobileIdentity.isVisible()) {
+    await mobileIdentity.click()
+  } else {
+    const viewerAccount = page.locator('.viewer-account-control > summary')
+    if (await viewerAccount.isVisible()) {
+      await viewerAccount.click()
+      await page.getByRole('button', { name: 'Hồ Sơ', exact: true }).click()
+    } else {
+      await page.getByRole('button', { name: 'Hồ Sơ', exact: true }).click()
+    }
+  }
+
+  const dialog = page.getByRole('dialog', { name: 'Hồ Sơ' })
+  await expect(dialog).toBeVisible()
+  return dialog
+}
+
 export async function signIn(page: Page, role: TestRole) {
   const shortcut = page.getByTestId(role === 'admin' ? 'local-login-admin' : 'local-login-tester')
   if (await shortcut.isVisible().catch(() => false)) {
@@ -734,6 +789,10 @@ export async function signIn(page: Page, role: TestRole) {
     await page.getByRole('textbox', { name: 'Mật Khẩu' }).fill('test-password')
     await page.getByRole('button', { name: 'Đăng nhập' }).click()
   }
-  await expect(page.getByRole('button', { name: 'ShopeeLin', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Tổng Quan', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^ShopeeLin/ }).filter({ visible: true }).first()).toBeVisible()
+  const navigation = await openAppNavigation(page)
+  await expect(navigation.getByRole('button', { name: 'Tổng Quan', exact: true })).toBeVisible()
+  if (await page.getByRole('dialog', { name: 'Menu ShopeeLin' }).isVisible()) {
+    await page.getByRole('dialog', { name: 'Menu ShopeeLin' }).getByRole('button', { name: 'Đóng menu', exact: true }).click()
+  }
 }

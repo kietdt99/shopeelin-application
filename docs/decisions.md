@@ -237,6 +237,10 @@ Use **Ngày Giao** for the Admin Add Order date field as requested, and keep Add
 
 **Source:** Customer confirmed the current approach is manual entry and OCR with Admin review; a Shopee URL is attached as reference only. Automatic extraction from buyer links is deferred to a future version and is not a v0.2.1 release gate. This supersedes the same-day decision above that made buyer-link extraction a P0 release blocker. Do not use private endpoints, cookies, scraping, or unsupported MCP/API access.
 
+## 2026-12-06 — Sen Vườn redesign and clean page routes
+
+**Source:** Customer approved the Sen Vườn PC and mobile mockups and clarified that the redesign applies to the whole application, with responsive layouts per device. Rework Overview, Orders, Installments, Reports, Accounts, Payment Settings, dialogs, and states using the lotus brand, mint/forest green, pink accents, and product/debt illustrations. Keep role-based menus and data behavior unchanged. Use `/` for Overview, `/orders-management`, `/installments-management`, `/report`, `/accounts-management`, and `/payments-management`; keep singular `/report`. Legacy `?tab=` links redirect to the corresponding clean path while preserving unrelated query/hash state for Supabase Auth. Vercel builds use the domain root by default; the manual legacy GitHub Pages fallback supplies its repository base path explicitly.
+
 ## 2026-12-03 — v0.2.0 release authorization
 
 The customer authorized the v0.2.0 production release and explicitly said not to wait for another confirmation during this release. This authorizes deployment when release gates pass; it does not waive migration safety, QA, security verification, or production smoke requirements.

@@ -1,4 +1,4 @@
-import { test, expect, mockSupabase, signIn } from './fixtures'
+import { test, expect, mockSupabase, signIn, navigateToAppTab } from './fixtures'
 import type { MockCycle, MockOrder } from './fixtures'
 
 const may: MockCycle = { id: 'summary-may', label: '05.2026', starts_on: '2026-04-21', ends_on: '2026-05-20', opening_balance: 0, status: 'open' }
@@ -30,7 +30,7 @@ for (const role of ['admin', 'viewer'] as const) {
     })
     await page.goto('/')
     await signIn(page, role)
-    await page.locator('.sidebar').getByRole('button', { name: 'Đơn Hàng' }).click()
+    await navigateToAppTab(page, 'orders')
 
     const summary = page.locator('.cycle-payment-summary')
     const paidTotal = summary.locator('.cycle-payment-metric').nth(0)

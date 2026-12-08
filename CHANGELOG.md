@@ -11,7 +11,9 @@ Historical entries for v0.1.0–v0.1.2 are reconstructed from their release bran
 
 ### Changed
 
-- Refresh the Viewer visual hierarchy across Overview, navigation, Orders, and Installments for clearer debt and payment scanning.
+- Redesign the full application for Admin and Viewer around the approved Sen Vườn PC and mobile mockups, with responsive layouts across Overview, Orders, Installments, Reports, Accounts, Payment Settings, forms, dialogs, and states.
+- Use `/` for Overview and clean routes `/orders-management`, `/installments-management`, `/report`, `/accounts-management`, and `/payments-management`; legacy `?tab=` links normalize to these paths.
+- Use Vercel root-host paths by default and explicitly set the repository base path only for the retained manual GitHub Pages fallback.
 - Remove Reports from Viewer navigation and redirect Viewer Reports deep links/history to Orders; keep the Admin Báo Cáo tab and replace its old report/export view with the live-data New Report preview.
 - Hide fully paid installment plans from Viewer Overview while keeping their records and contribution history available in Trả Góp.
 - Apply the selected Sen Vườn logo, ShopeeLin tab title, and mint/pink Viewer colors to distinguish Shopee debt from installment balances.
@@ -21,7 +23,7 @@ Historical entries for v0.1.0–v0.1.2 are reconstructed from their release bran
 
 ### Added
 
-- Record a follow-up CI proposal: allow each test case to carry multiple tags and let PR owners declare impacted test areas so CI can run a focused suite. Keep full E2E for release/nightly runs and changes whose impact is uncertain or security/data-sensitive; this is a proposal, not implemented behavior.
+- Add multi-category Playwright spec metadata and a PR-owner-editable source impact map, with `pnpm run test:e2e:impact -- --base <git-ref>` for focused local feedback. Unknown or unmapped changes fall back to the full suite. Every personal-branch-to-`main` PR still runs required full E2E; release promotion and nightly rules remain unchanged.
 - Add delivery-confirmed Shopee order entry with editable review-before-save fields, structured product snapshots, and retry-safe create behavior. Admin can enter details manually or use local screenshot OCR; a Shopee buyer-order link is attached as reference only. Automatic extraction from the link is deferred to a future version and does not block v0.2.1. Do not use cookies, scraping, or the private API.
 - Add Admin New Report preview using current Shopee cycle balances and outstanding installment plans, recipient role toggles, and the approved confirmation popup. Add a Gmail Edge Function with Admin/OAuth identity checks, a single-statement PostgreSQL report snapshot, selected-role recipients, duplicate-request protection, and a minimal delivery log. Schedule daily 90-day send-log cleanup with Supabase Cron. Live delivery is not verified: independent migration review, lower-environment migration/Cron verification, Gmail OAuth secrets, and hosted function setup are still outstanding.
 

@@ -13,6 +13,8 @@
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
+    "test:e2e:impact": "node scripts/qa/run-impact-e2e.mjs",
+    "test:impact:verify": "node --test tests/unit/test-impact-selection.test.mjs",
     "test:prod-smoke": "playwright test --config=playwright.prod-smoke.config.ts",
     "test:api:local": "node scripts/qa/verify-local-api-security.mjs",
     "test:bundle": "pnpm build && node scripts/qa/check-bundle-size.mjs"

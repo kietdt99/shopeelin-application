@@ -294,6 +294,13 @@ create table public.report_email_send_requests (
 create index report_email_send_requests_created_at_idx
   on public.report_email_send_requests (created_at);
 
+create or replace view public.installment_summary with (security_invoker = true) as
+select p.id, p.name, p.total_amount, coalesce(sum(ip.amount), 0)::bigint as total_paid,
+       p.payment_qr_image_path
+from public.installment_plans p
+left join public.installment_payments ip on ip.plan_id = p.id
+group by p.id;
+
 create or replace function public.get_report_email_snapshot()
 returns jsonb
 language sql
@@ -945,13 +952,6 @@ $$;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute procedure public.handle_new_user();
-
-create or replace view public.installment_summary with (security_invoker = true) as
-select p.id, p.name, p.total_amount, coalesce(sum(ip.amount), 0)::bigint as total_paid,
-       p.payment_qr_image_path
-from public.installment_plans p
-left join public.installment_payments ip on ip.plan_id = p.id
-group by p.id;
 
 alter table public.profiles enable row level security;
 alter table public.payment_settings enable row level security;

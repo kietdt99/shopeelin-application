@@ -7,7 +7,7 @@ const BASE_PATH_SEGMENT = /^[a-z0-9._~-]+$/i
 export function resolveViteBasePath(command, override) {
   const value = typeof override === 'string' && override.trim()
     ? override.trim()
-    : command === 'build' ? '/shopee-lin/' : '/'
+    : '/'
 
   if (value === '/') return value
   const segments = value.startsWith('/') && value.endsWith('/')

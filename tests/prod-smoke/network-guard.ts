@@ -4,7 +4,7 @@ export type ProductionNetworkGuard = {
   blockedExternalRequests: string[]
 }
 
-/** Allow only the deployed Pages origin to reach the network. Supabase calls must be intercepted by mockSupabase. */
+/** Allow only the configured deployed app origin to reach the network. Supabase calls must be intercepted by mockSupabase. */
 export async function installProductionNetworkGuard(page: Page, allowedOrigin: string): Promise<ProductionNetworkGuard> {
   const allowed = new URL(allowedOrigin).origin
   const state: ProductionNetworkGuard = { blockedExternalRequests: [] }

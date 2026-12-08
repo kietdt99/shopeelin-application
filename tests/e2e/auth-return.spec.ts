@@ -9,6 +9,6 @@ test('ordinary password login ignores a stale password-setup marker', async ({ p
 
   await page.getByTestId('local-login-admin').click()
 
-  await expect(page.getByRole('button', { name: 'Tổng Quan', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Tổng quan tài chính' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Đặt Mật Khẩu' })).toHaveCount(0)
 })

@@ -1,4 +1,4 @@
-import { test, expect, mockSupabase, signIn } from './fixtures'
+import { test, expect, mockSupabase, signIn, navigateToAppTab } from './fixtures'
 import type { MockCycle, MockOrder } from './fixtures'
 
 test.beforeEach(async ({ page }) => {
@@ -37,7 +37,7 @@ test('Admin New Report previews current debt, nonzero cycles, active plans, and 
     ],
   })
   await signIn(page, 'admin')
-  await page.getByRole('button', { name: 'Báo Cáo', exact: true }).click()
+  await navigateToAppTab(page, 'reports')
 
   const email = page.locator('.new-report-email')
   await expect(page.getByRole('heading', { name: 'Báo Cáo', exact: true })).toBeVisible()
@@ -58,7 +58,7 @@ test('Admin New Report previews current debt, nonzero cycles, active plans, and 
   await expect(installmentProgress).toHaveAttribute('aria-valuenow', '17')
   await expect(installmentProgress).toHaveAttribute('aria-valuetext', 'Đã góp 3.599.000 ₫ trên tổng 21.599.000 ₫')
   await expect(email.getByText('Headphones')).toHaveCount(0)
-  await expect(email.getByRole('link', { name: 'Mở ShopeeLin để xem chi tiết' })).toHaveAttribute('href', /tab=installments/)
+  await expect(email.getByRole('link', { name: 'Mở ShopeeLin để xem chi tiết' })).toHaveAttribute('href', /\/installments-management(?:\?|$)/)
   await expect(page.getByRole('button', { name: 'Xuất Excel' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Lưu PDF' })).toHaveCount(0)
   await expectNoHorizontalOverflow()
@@ -67,7 +67,7 @@ test('Admin New Report previews current debt, nonzero cycles, active plans, and 
 test('Admin can choose report recipients independently and blocks an empty selection', async ({ page }) => {
   const mock = await mockSupabase(page, 'admin', { cycles: [newestCycle], installmentSummary: [] })
   await signIn(page, 'admin')
-  await page.getByRole('button', { name: 'Báo Cáo', exact: true }).click()
+  await navigateToAppTab(page, 'reports')
 
   const adminToggle = page.getByRole('switch', { name: 'Gửi báo cáo cho Admin' })
   const viewerToggle = page.getByRole('switch', { name: 'Gửi báo cáo cho Viewer, Bé Lin' })
@@ -99,7 +99,7 @@ test('Admin can choose report recipients independently and blocks an empty selec
 test('Admin confirms and sends the report to both default recipients', async ({ page }) => {
   const mock = await mockSupabase(page, 'admin', { cycles: [newestCycle], installmentSummary: [] })
   await signIn(page, 'admin')
-  await page.getByRole('button', { name: 'Báo Cáo', exact: true }).click()
+  await navigateToAppTab(page, 'reports')
 
   await page.getByRole('button', { name: 'Gửi Báo Cáo' }).click()
   const confirmation = page.getByRole('dialog', { name: 'Xác nhận gửi báo cáo' })
@@ -126,7 +126,7 @@ test('Admin report shows explicit empty states when no outstanding debts remain'
     installmentSummary: [{ id: 'report-paid-plan', name: 'Paid plan', total_amount: 500_000, total_paid: 500_000 }],
   })
   await signIn(page, 'admin')
-  await page.getByRole('button', { name: 'Báo Cáo', exact: true }).click()
+  await navigateToAppTab(page, 'reports')
 
   const email = page.locator('.new-report-email')
   await expect(email.locator('.new-report-shopee strong')).toContainText('0 ₫')
