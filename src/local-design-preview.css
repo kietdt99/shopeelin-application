@@ -239,7 +239,7 @@
   .local-preview__test-viewer select { max-width: 150px; padding: 6px 21px 6px 8px; font-size: 11px; }
   .preview-app-shell { display: flex; flex-direction: column; gap: 0; min-height: calc(100dvh - 74px); }
   .preview-sidebar { display: none; }
-  .preview-mobile-header { position: sticky; z-index: 4; top: 78px; display: grid; grid-template-columns: minmax(104px,1fr) minmax(0,1.2fr) 42px; align-items: center; gap: 8px; min-height: 72px; border-bottom: 1px solid #e2ece6; padding: 8px 14px; background: rgba(255,255,255,.95); box-shadow: 0 5px 18px rgba(21,67,44,.05); backdrop-filter: blur(10px); }
+  .preview-mobile-header { position: sticky; z-index: 4; top: 78px; display: grid; grid-template-columns: minmax(104px,1fr) minmax(0,1.2fr) 44px; align-items: center; gap: 8px; min-height: 72px; border-bottom: 1px solid #e2ece6; padding: 8px 14px; background: rgba(255,255,255,.95); box-shadow: 0 5px 18px rgba(21,67,44,.05); backdrop-filter: blur(10px); }
   .preview-mobile-header .preview-brand { margin: 0; }
   .preview-mobile-header .shopeelin-brand { gap: 5px; }
   .preview-mobile-header .shopeelin-brand__mark { width: 32px; height: 32px; }
@@ -248,7 +248,7 @@
   .preview-mobile-identity .preview-avatar { width: 38px; height: 38px; }
   .preview-mobile-identity strong { max-width: 122px; font-size: 12px; }
   .preview-mobile-identity small { font-size: 10px; }
-  .preview-menu-trigger { display: grid; justify-self: end; width: 40px; height: 40px; place-items: center; border: 0; border-radius: 12px; color: var(--preview-green-800); background: transparent; }
+  .preview-menu-trigger { display: grid; justify-self: end; width: 44px; height: 44px; place-items: center; border: 0; border-radius: 12px; color: var(--preview-green-800); background: transparent; }
   .preview-menu-trigger:hover { background: var(--preview-green-100); }
   .preview-content { display: grid; align-content: start; gap: 13px; min-width: 0; padding: 13px 13px 0; }
   .preview-safety-note { margin: 0; padding: 8px 9px; font-size: 10px; }
@@ -339,11 +339,11 @@
   .preview-email-actions button { padding: 8px; }
 }
 @media (max-width: 370px) {
-  .preview-mobile-header { grid-template-columns: minmax(92px,1fr) minmax(0,1fr) 38px; gap: 4px; padding-inline: 9px; }
+  .preview-mobile-header { grid-template-columns: minmax(92px,1fr) minmax(0,1fr) 44px; gap: 4px; padding-inline: 9px; }
   .preview-mobile-header .shopeelin-brand__wordmark-text { font-size: 17px; }
   .preview-mobile-identity .preview-avatar { width: 34px; height: 34px; }
   .preview-mobile-identity strong { max-width: 88px; font-size: 10px; }
-  .preview-menu-trigger { width: 36px; }
+  .preview-menu-trigger { width: 44px; height: 44px; }
   .preview-content { padding-inline: 9px; }
   .preview-plan-totals { font-size: 7px; }
 }
@@ -599,11 +599,11 @@
 }
 
 @media (max-width: 370px) {
-  .preview-mobile-header { grid-template-columns: minmax(91px,1fr) minmax(0,1fr) 38px; gap: 4px; padding-inline: 9px; }
+  .preview-mobile-header { grid-template-columns: minmax(91px,1fr) minmax(0,1fr) 44px; gap: 4px; padding-inline: 9px; }
   .preview-mobile-header .shopeelin-brand__wordmark-text { font-size: 17px; }
   .preview-mobile-identity .preview-avatar { width: 34px; height: 34px; }
   .preview-mobile-identity strong { max-width: 88px; font-size: 10px; }
-  .preview-menu-trigger { width: 36px; }
+  .preview-menu-trigger { width: 44px; height: 44px; }
   .preview-content { padding-inline: 9px; }
   .preview-debt-card { min-height: 176px; }
   .preview-debt-amount { font-size: 32px; }

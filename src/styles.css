@@ -1394,7 +1394,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .overview-debt-card { position: relative; display: grid; min-height: 215px; grid-template-columns: 58px minmax(0,1fr) auto; align-items: center; gap: 18px; overflow: hidden; padding: clamp(22px,3vw,34px); border: 1px solid #b8e0cb; border-radius: 25px; color: #104b38; background: radial-gradient(circle at 90% 15%,rgba(255,255,255,.78),transparent 24%),radial-gradient(ellipse at 96% 100%,rgba(120,209,165,.43),transparent 42%),linear-gradient(125deg,#e8f8ef 0%,#d9f1e4 62%,#caead8 100%); box-shadow: 0 16px 34px rgba(37,111,75,.12); }
 .overview-debt-icon { display: grid; width: 54px; height: 60px; place-items: center; border-radius: 13px 13px 15px 15px; color: #fff; background: #ef5c40; box-shadow: 0 6px 15px rgba(210,73,50,.18); }
 .overview-debt-icon span { font: 2.2rem Georgia,serif; }
-.overview-debt-copy { display: grid; min-width: 0; gap: 4px; }
+.overview-debt-copy { display: grid; min-width: 0; max-width: min(100%,680px); gap: 4px; padding-right: 58px; }
 .overview-debt-copy h2 { margin: 0; color: #124b38; font-size: 1.08rem; }
 .overview-debt-copy p,.overview-debt-copy small { margin: 0; color: #557265; }
 .overview-debt-copy strong { margin-top: 8px; color: var(--lotus-forest); font-size: clamp(2rem,4vw,3.15rem); letter-spacing: -.04em; line-height: 1.05; font-variant-numeric: tabular-nums; }
