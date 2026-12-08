@@ -9,8 +9,6 @@ import { mapShopeeOrderOcrText } from './lib/shopeeOrderOcr'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import { ProfileAvatar } from './ProfileAvatar'
 import type { InstallmentPlan, Order, OrderItemSnapshot, Payment, PaymentSettings, Profile } from './types'
-import { DebtSummaryCard } from './components/v020/DebtSummaryCard'
-import { DebtSummaryGrid } from './components/v020/DebtSummaryGrid'
 import { QrDialogShell, type QrDialogImageState } from './components/v020/QrDialogShell'
 import { BrandLogo } from './components/BrandLogo'
 import { SenVuonDebtIllustration, SenVuonLotusArt, SenVuonPortraitAsset, SenVuonProductImage } from './components/SenVuonIllustrations'
@@ -514,7 +512,7 @@ export default function App() {
       {mobileMenuOpen && <MobileNavigationDrawer profile={profile} activeTab={displayTab} isAdmin={isAdmin} onClose={closeMobileMenu} onNavigate={(nextTab) => { closeMobileMenu(); navigateToTab(nextTab) }} onSignOut={() => { setMobileMenuOpen(false); void signOut() }} />}
 
       <div className="main-area" {...(mobileMenuOpen ? { inert: '' } as unknown as React.HTMLAttributes<HTMLDivElement> : {})} aria-hidden={mobileMenuOpen || undefined}>
-        {displayTab === 'overview' && <Overview outstanding={outstanding} plans={plans} installmentQrStates={installmentQrStates} installmentQrNotes={installmentQrNotes} hasPaymentQr={Boolean(paymentQrUrl)} isAdmin={isAdmin} onPay={() => setShowPayCard(true)} onPayInstallment={setPayingInstallmentPlanId} onRetryPlanQr={refreshInstallmentQrUrl} onNavigate={navigateToTab} />}
+        {displayTab === 'overview' && <Overview outstanding={outstanding} plans={plans} hasPaymentQr={Boolean(paymentQrUrl)} isAdmin={isAdmin} onPay={() => setShowPayCard(true)} onNavigate={navigateToTab} />}
       {displayTab === 'orders' && <OrdersPanel orders={orders} allocations={allocations} cycles={cycles} isAdmin={isAdmin} onUpdated={async () => { await loadData() }} onCreateConfirmed={(savedOrder, cycle) => {
         setOrders((current) => current.some((item) => item.id === savedOrder.id) ? current.map((item) => item.id === savedOrder.id ? savedOrder : item) : [savedOrder, ...current])
         setCycles((current) => current.some((item) => item.id === cycle.id) ? current.map((item) => item.id === cycle.id ? { ...item, ...cycle } : item) : [cycle, ...current].sort((left, right) => right.starts_on.localeCompare(left.starts_on)))
@@ -992,69 +990,31 @@ function ViewerNavigation({ tab, onNavigate }: { tab: Tab; onNavigate: (tab: Tab
   </nav>
 }
 
-function Overview({ outstanding, plans, installmentQrStates, installmentQrNotes, hasPaymentQr, isAdmin, onPay, onPayInstallment, onRetryPlanQr, onNavigate }: { outstanding: number; plans: InstallmentPlanWithQr[]; installmentQrStates: Record<string, InstallmentQrLoadState>; installmentQrNotes: Record<string, InstallmentQrNoteState>; hasPaymentQr: boolean; isAdmin: boolean; onPay: () => void; onPayInstallment: (planId: string) => void; onRetryPlanQr: (planId: string) => Promise<string>; onNavigate: (tab: Tab) => void }) {
+function Overview({ outstanding, plans, hasPaymentQr, isAdmin, onPay, onNavigate }: { outstanding: number; plans: InstallmentPlanWithQr[]; hasPaymentQr: boolean; isAdmin: boolean; onPay: () => void; onNavigate: (tab: Tab) => void }) {
   const installmentRemaining = isAdmin ? plans.reduce((total, plan) => total + plan.total_amount - plan.total_paid, 0) : 0
   const currentCycleLabel = billingCycleLabel(today)
   const currentCycle = { label: currentCycleLabel, ...billingCycleRange(currentCycleLabel) }
   if (!isAdmin) {
     return <><MobileOverviewPresentation outstanding={outstanding} plans={plans} isAdmin={false} onNavigate={onNavigate} onPay={onPay} hasPaymentQr={hasPaymentQr} /><section className="content-stack viewer-overview desktop-overview">
       <OverviewHeading />
-      <DebtSummaryGrid>
-        <DebtSummaryCard
-          title="Dư nợ Shopee"
-          amountLabel={formatVnd(outstanding)}
-          supportingText={outstanding > 0 ? 'Sau các khoản thanh toán và điều chỉnh đã ghi nhận.' : 'Hiện không còn dư nợ Shopee.'}
-          icon={<Package size={19} />}
-          actionLabel="Thanh Toán"
-          actionDisabled={outstanding <= 0 || !hasPaymentQr}
-          actionDisabledReason={!hasPaymentQr ? 'Chưa có ảnh QR thanh toán.' : 'Hiện không có dư nợ cần thanh toán.'}
-          variant="featured"
-          onAction={onPay}
-        />
-        {plans.filter((plan) => plan.total_amount > plan.total_paid).map((plan, cardIndex) => {
+      <section className="overview-debt-card" aria-label="Công nợ Shopee"><SenVuonDebtIllustration className="overview-debt-illustration" /><div className="overview-debt-icon" aria-hidden="true"><span>S</span></div><div className="overview-debt-copy"><h2>Công nợ Shopee</h2><p>Số tiền còn phải thanh toán</p><strong>{formatVnd(outstanding)}</strong><small>{outstanding > 0 ? 'Sau các khoản thanh toán và điều chỉnh đã ghi nhận.' : 'Hiện không còn dư nợ Shopee.'}</small>{outstanding > 0 && !hasPaymentQr && <small id="viewer-payment-qr-unavailable">Admin chưa thiết lập QR thanh toán.</small>}</div><button type="button" aria-label="Mở mã QR thanh toán dư nợ Shopee" aria-describedby={outstanding > 0 && !hasPaymentQr ? 'viewer-payment-qr-unavailable' : undefined} disabled={outstanding <= 0 || !hasPaymentQr} onClick={onPay}><ChevronRight size={18} /></button></section>
+      <div className="overview-installments-heading"><h2>Tiến độ trả góp</h2><button type="button" onClick={() => onNavigate('installments')}>Xem tất cả <ChevronRight size={18} /></button></div>
+      <section className="overview-installment-grid" aria-label="Tiến độ trả góp">
+        {plans.filter((plan) => plan.total_amount > plan.total_paid).map((plan, index) => {
           const remaining = Math.max(0, plan.total_amount - plan.total_paid)
-          const qrState = installmentQrStates[plan.id] ?? { status: plan.payment_qr_image_path ? 'error' : 'missing', url: '' }
-          const imageUrl = qrState.url
-          const overageWarning = installmentQrOverageWarning(remaining)
-          const transferNoteLabel = plan.payment_qr_image_path ? qrTransferNoteLabel(installmentQrNotes[plan.id]) : ''
-          const supportingText = remaining === 0
-            ? 'Đã góp đủ.'
-            : qrState.status === 'error'
-              ? 'QR đã được thiết lập nhưng hiện chưa tải được. Hãy thử mở lại để tải ảnh.'
-              : qrState.status === 'loading'
-                ? 'Đang tải ảnh QR…'
-                : imageUrl
-              ? `Số tiền theo QR cố định: ${formatVnd(installmentTransferAmount)}.`
-              : 'Admin chưa thiết lập QR cho khoản này.'
-          return <DebtSummaryCard
-            key={plan.id}
-            title={`Còn trả góp · ${plan.name}`}
-            amountLabel={formatVnd(remaining)}
-            supportingText={[supportingText, transferNoteLabel, overageWarning].filter(Boolean).join(' ')}
-            icon={<SenVuonProductImage />}
-            progress={plan.total_amount > 0 ? {
-              value: Math.round((plan.total_paid / plan.total_amount) * 100),
-              label: 'Đã góp',
-              detail: `${formatVnd(plan.total_paid)} / ${formatVnd(plan.total_amount)}`,
-            } : undefined}
-            actionLabel={remaining > 0 && plan.payment_qr_image_path ? (qrState.status === 'error' ? 'Thử tải lại QR' : 'Thanh Toán') : undefined}
-            actionDisabled={remaining === 0 || !plan.payment_qr_image_path || qrState.status === 'loading'}
-            variant="installment"
-            onAction={() => {
-              if (qrState.status === 'error') {
-                void onRetryPlanQr(plan.id).finally(() => onPayInstallment(plan.id))
-                return
-              }
-              onPayInstallment(plan.id)
-            }}
-          />
+          const progress = plan.total_amount > 0 ? Math.min(100, Math.round((plan.total_paid / plan.total_amount) * 100)) : 0
+          return <article className="overview-installment-card" key={plan.id}>
+            <div className={`overview-product-art overview-product-art-${index % 3}`}><SenVuonProductImage /></div>
+            <div className="overview-installment-copy"><div className="overview-installment-heading"><h3>{plan.name}</h3><span>Đang trả góp</span></div>
+              <p>Tổng góp {formatVnd(plan.total_amount)}</p>
+              <div className="overview-installment-progress"><div role="progressbar" aria-label={`Đã góp ${plan.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} aria-valuetext={`Đã góp ${formatVnd(plan.total_paid)} trên tổng ${formatVnd(plan.total_amount)}`}><span style={{ width: `${progress}%` }} /></div><strong>{progress}%</strong></div>
+              <small><span>Đã trả: {formatVnd(plan.total_paid)}</span><span>Còn lại: {formatVnd(remaining)}</span></small>
+            </div>
+          </article>
         })}
-      </DebtSummaryGrid>
-      {plans.every((plan) => plan.total_amount <= plan.total_paid) && <section className="viewer-empty-installments"><p>{plans.length === 0 ? 'Chưa có khoản trả góp nào.' : 'Không còn khoản trả góp cần thanh toán.'}</p><button className="secondary-button" type="button" onClick={() => onNavigate('installments')}>Xem Trả Góp</button></section>}
-      <section className="section-card viewer-details-card">
-        <div className="section-heading"><div><p className="overview-cycle-label">Kỳ Hiện Tại</p><h2>{cycleDisplay(currentCycle)}</h2></div></div>
-        <p>Thông tin chi tiết và lịch sử được giữ riêng theo từng mục.</p>
+        {plans.every((plan) => plan.total_amount <= plan.total_paid) && <p className="overview-installment-empty">{plans.length === 0 ? 'Chưa có khoản trả góp đang theo dõi.' : 'Không còn khoản trả góp cần thanh toán.'}</p>}
       </section>
+      <section className="section-card overview-current-cycle"><div className="overview-cycle-icon" aria-hidden="true"><CalendarDays size={22} /></div><div><p className="overview-cycle-label">Kỳ Hiện Tại</p><h2>{cycleDisplay(currentCycle)}</h2><p>Thông tin chi tiết và lịch sử được giữ riêng theo từng mục.</p></div></section>
     </section></>
   }
   return <><MobileOverviewPresentation outstanding={outstanding} plans={plans} isAdmin onNavigate={onNavigate} onPay={onPay} hasPaymentQr={hasPaymentQr} /><section className="content-stack desktop-overview">
