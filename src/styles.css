@@ -970,13 +970,13 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
   .mobile-drawer { width: min(90vw,390px); }
 }
 @media (max-width: 380px) {
-  .mobile-app-header { grid-template-columns: minmax(94px,1fr) minmax(0,auto) 40px; gap: 5px; padding-inline: 10px; }
+  .mobile-app-header { grid-template-columns: minmax(94px,1fr) minmax(0,auto) 44px; gap: 5px; padding-inline: 10px; }
   .mobile-brand .shopeelin-brand { font-size: .91rem; }
   .mobile-brand .shopeelin-brand__mark { width: 29px; height: 29px; }
   .mobile-header-account { grid-template-columns: 32px minmax(0,1fr); gap: 5px; }
   .mobile-header-avatar { width: 32px; height: 32px; }
   .mobile-header-account strong { max-width: 25vw; font-size: .72rem; }
-  .mobile-menu-trigger { width: 40px; height: 42px; }
+  .mobile-menu-trigger { width: 44px; height: 44px; }
   .main-area { padding-inline: 11px; }
   .mobile-installment-card { grid-template-columns: 54px minmax(0,1fr); gap: 8px; padding: 8px; }
   .mobile-product-art { width: 54px; height: 60px; }
