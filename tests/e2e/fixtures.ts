@@ -34,6 +34,7 @@ export type MockInstallmentSummary = { id: string; name: string; total_amount: n
 type MockInstallmentPayment = { id: string; plan_id: string; paid_at: string; amount: number; note: string | null }
 type MockPaymentSettings = { singleton: true; note: string; qr_image_path: string | null; installment_qr_image_path?: string | null; updated_at: string; updated_by: string | null }
 type MockSeed = {
+  viewerDisplayName?: string
   orders?: MockOrder[]
   cycles?: MockCycle[]
   payments?: MockPayment[]
@@ -97,7 +98,11 @@ export async function mockSupabase(page: Page, role: TestRole, seed: MockSeed = 
     user,
   }
   const state = {
-    profiles: profiles.map((profile) => ({ ...profile, avatar_path: null as string | null })),
+    profiles: profiles.map((profile) => ({
+      ...profile,
+      full_name: profile.id === userIds.viewer ? seed.viewerDisplayName ?? profile.full_name : profile.full_name,
+      avatar_path: null as string | null,
+    })),
     orders: [...(seed.orders ?? [])],
     cycles: [...(seed.cycles ?? [])],
     payments: [...(seed.payments ?? [])],
@@ -753,6 +758,26 @@ export async function navigateToAppTab(page: Page, tab: AppTab) {
   }
   const navigation = await openAppNavigation(page)
   await navigation.getByRole('button', { name: names[tab], exact: true }).click()
+}
+
+/** Open profile editing from the always-visible mobile identity or desktop account controls. */
+export async function openProfile(page: Page) {
+  const mobileIdentity = page.getByRole('button', { name: 'Mở Hồ Sơ', exact: true })
+  if (await mobileIdentity.isVisible()) {
+    await mobileIdentity.click()
+  } else {
+    const viewerAccount = page.locator('.viewer-account-control > summary')
+    if (await viewerAccount.isVisible()) {
+      await viewerAccount.click()
+      await page.getByRole('button', { name: 'Hồ Sơ', exact: true }).click()
+    } else {
+      await page.getByRole('button', { name: 'Hồ Sơ', exact: true }).click()
+    }
+  }
+
+  const dialog = page.getByRole('dialog', { name: 'Hồ Sơ' })
+  await expect(dialog).toBeVisible()
+  return dialog
 }
 
 export async function signIn(page: Page, role: TestRole) {
