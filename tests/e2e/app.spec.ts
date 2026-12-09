@@ -1652,7 +1652,7 @@ test('Admin confirms the exact full balance for multiple selected orders without
   expect(mock.allocations.map((allocation) => [allocation.order_id, allocation.amount])).toEqual([['order-first', 1000], ['order-second', 2000]])
 })
 
-test('Paid orders cannot be selected again; historical partial allocations stay unpaid and lock finance fields', async ({ page }) => {
+test('Paid orders hide zero balances and Edit; historical partial allocations stay unpaid and lock finance fields', async ({ page }) => {
   const paid: MockOrder = { id: 'order-paid-eligibility', description: 'Paid', placed_at: '2026-05-02', amount: 5000, status: 'paid', billing_cycle_id: mayCycle.id }
   // This allocation represents imported/historical data. The current payment flow never creates a partial order payment.
   const historicalAllocationOrder: MockOrder = { id: 'order-historical-allocation', description: 'Historical allocation', notes: 'Preserve this order note', placed_at: '2026-05-03', amount: 9000, status: 'unpaid', billing_cycle_id: mayCycle.id }
@@ -1668,9 +1668,9 @@ test('Paid orders cannot be selected again; historical partial allocations stay 
   await expect(paidRow).toHaveClass(/is-paid/)
   await expect(paidRow.getByRole('checkbox')).toHaveCount(0)
   await expect(historicalRow.getByRole('checkbox')).toHaveCount(1)
-  const paidEdit = paidRow.getByRole('button', { name: 'Sửa Đơn' })
-  await expect(paidEdit).toBeDisabled()
-  await expect(paidEdit).toHaveAttribute('title', 'Đơn đã thanh toán không thể chỉnh sửa')
+  await expect(paidRow.locator('.amount-cell small')).toHaveCount(0)
+  await expect(paidRow.getByRole('button', { name: 'Sửa Đơn' })).toHaveCount(0)
+  await expect(historicalRow.locator('.amount-cell small')).toContainText('6.000')
   await expect(paidRow.getByRole('button', { name: 'Hủy Đơn' })).toHaveCount(0)
   await expect(historicalRow.getByRole('button', { name: 'Hủy Đơn' })).toHaveAttribute('title', 'Chỉ hủy khi Shopee dừng đơn trước khi hoàn tất; nhập tiền đã hoàn nếu có.')
 

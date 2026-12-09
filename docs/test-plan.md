@@ -8,6 +8,10 @@
 - This command is an early local feedback tool only. `.github/workflows/quality.yml` continues to require `pnpm test:e2e` in full for every PR into `main`, as required by the approved branch policy. Cutting/promoting unchanged release candidates still does not rerun full E2E; the nightly workflow remains full-suite.
 - Current spec inventory: accessibility, Admin New Report, app core, login failure/return/routing, branding, Add Order OCR/autofill, order cycle summary/search/performance, payment QR download/fallback, Viewer QR, QR setup UX, and Viewer visual/navigation.
 
+### v0.2.1 Staging hotfix — paid Orders rows
+
+- Added regression coverage that fully paid orders show neither a zero remaining-balance label nor an Edit action, while an unpaid order with a historical partial allocation continues to show its positive outstanding balance and remains editable for description-only corrections. Focused E2E passed **6/6** across Chrome/Edge desktop and 390px/320px mobile emulation on the Staging hotfix candidate. This is mocked UI evidence; the full suite, Preview deployment/review, hosted auth, and Production gates remain separate.
+
 This checklist is the release QA plan for v0.1.3. It describes expected behavior; an unchecked item is not evidence that the flow has been tested. Use test orders where possible and clean them up before release.
 
 ### v0.2.1 integrated candidate QA — 2026-12-06
