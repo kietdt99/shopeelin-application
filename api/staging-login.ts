@@ -20,9 +20,14 @@ type VercelResponse = {
 }
 
 type LoginRole = 'admin' | 'viewer'
+type StagingLoginRejectionReason = 'origin_host_mismatch' | 'profile_read_error' | 'role_mismatch'
 
 const stagingProjectHost = 'ipxmczbyrcwlturnevbv.supabase.co'
 const maxRequestBytes = 1024
+
+function logRejectedStagingLogin(reason: StagingLoginRejectionReason): void {
+  console.warn(`[staging-login] ${reason}`)
+}
 
 function getHeader(headers: Record<string, HeaderValue>, name: string): string | undefined {
   const value = headers[name]
@@ -97,6 +102,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const host = getHeader(req.headers, 'host')?.toLowerCase()
   const originHost = getOriginHost(getHeader(req.headers, 'origin'))
   if (!host || originHost === null || (originHost !== undefined && originHost !== host)) {
+    logRejectedStagingLogin('origin_host_mismatch')
     respond(res, 403, { error: 'Quick login is unavailable.' })
     return
   }
@@ -176,7 +182,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       .eq('id', userId)
       .maybeSingle()
 
-    if (profileError || profile?.role !== role) {
+    if (profileError) {
+      logRejectedStagingLogin('profile_read_error')
+      respond(res, 403, { error: 'Quick login is unavailable.' })
+      return
+    }
+
+    if (profile?.role !== role) {
+      logRejectedStagingLogin('role_mismatch')
       respond(res, 403, { error: 'Quick login is unavailable.' })
       return
     }
