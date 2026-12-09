@@ -1,7 +1,7 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import debtIllustration from '../assets/sen-vuon-debt-illustration-v2.webp'
-import femalePortrait from '../assets/sen-vuon-avatar-female.webp'
-import malePortrait from '../assets/sen-vuon-avatar-male.webp'
+import femalePortrait from '../assets/sen-vuon-avatar-female-chibi.png'
+import malePortrait from '../assets/sen-vuon-avatar-male-chibi.png'
 
 export type SenVuonPortraitKind = 'female' | 'male'
 
@@ -35,7 +35,30 @@ export function SenVuonDebtIllustration({ className = '' }: { className?: string
   return <img className={`sen-vuon-debt-illustration${className ? ` ${className}` : ''}`} src={debtIllustration} alt="" aria-hidden="true" />
 }
 
-export function SenVuonProductImage() {
+const localInstallmentImages: Array<{ matches: RegExp; src: string }> = [
+  { matches: /s25\s*ultra/i, src: 'https://www.duchuymobile.com/images/variant_image/82/samsung-galaxy-s25-ultra-xanh-titan.jpg' },
+  { matches: /macbook\s*pro/i, src: 'https://laptopkimanh.vn/upload/image/product/macbook-pro-16-m5-2.jpg' },
+  { matches: /vinfast\s*feliz/i, src: 'https://xebaonam.com/mediacenter/media/images/1155/products/1155/1072/s500_500/screenshot22-1774576776.png' },
+]
+
+function isLocalSupabaseDevelopment() {
+  if (!import.meta.env.DEV) return false
+  try {
+    const hostname = new URL(import.meta.env.VITE_SUPABASE_URL).hostname
+    return hostname === '127.0.0.1' || hostname === 'localhost'
+  } catch {
+    return false
+  }
+}
+
+export function SenVuonProductImage({ productName }: { productName?: string }) {
+  const [imageFailed, setImageFailed] = useState(false)
+  const localImage = isLocalSupabaseDevelopment() && productName
+    ? localInstallmentImages.find(({ matches }) => matches.test(productName))?.src
+    : undefined
+
+  if (localImage && !imageFailed) return <img className="sen-vuon-product-image sen-vuon-product-image--photo" src={localImage} alt="" aria-hidden="true" loading="lazy" onError={() => setImageFailed(true)} />
+
   return <svg className="sen-vuon-product-image sen-vuon-product-image--generic" viewBox="0 0 160 112" aria-hidden="true">
     <ellipse cx="80" cy="96" rx="48" ry="7" fill="#d9e9dc" />
     <path d="m43 40 37-21 38 21v43L80 104 43 83z" fill="#f8e8ee" stroke="#d888a5" strokeWidth="3" strokeLinejoin="round" />

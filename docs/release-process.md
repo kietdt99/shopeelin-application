@@ -16,6 +16,8 @@ GitHub Pages is a legacy fallback. Its workflow is manual-only and can deploy on
 
 ## Branch and release flow
 
+For the current v0.2.1 candidate, use the customer-approved Local-first gate: keep the candidate in its isolated local worktree, let the customer manually review Local against Docker Supabase, and do not push the candidate to GitHub while that review is pending. Any code/UI edits after acceptance reopen Local review for the updated candidate. After explicit Local acceptance, publish the branch to obtain its Vercel Preview against Supabase Staging and continue the hosted checks below. This sequencing keeps an unreviewed candidate out of Staging without changing the established branch promotion policy.
+
 1. Develop on one personal `feature/...` branch. Test-only changes use `test/...`.
 2. Open a pull request into `main`. The required `build-and-e2e` check runs the full E2E suite for this PR. Merge only after it passes.
 3. When the version scope is complete, create `release/vX.Y.Z` at the exact `main` commit selected for release. This is a version snapshot/candidate; do not add or amend code on it.

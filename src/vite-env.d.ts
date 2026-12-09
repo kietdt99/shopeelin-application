@@ -4,4 +4,5 @@ interface ImportMetaEnv {
   readonly VITE_LOCAL_ADMIN_EMAIL?: string
   readonly VITE_LOCAL_VIEWER_EMAIL?: string
   readonly VITE_LOCAL_DEV_PASSWORD?: string
+  readonly VITE_STAGING_LOGIN_SHORTCUTS?: string
 }

@@ -6,6 +6,7 @@ $localSupabase = Join-Path $localWorkspace 'supabase'
 $migrationDir = Join-Path $localSupabase 'migrations'
 $supabaseCli = Join-Path $projectRoot 'node_modules\.bin\supabase.CMD'
 $configSource = Join-Path $projectRoot 'supabase\local-dev\config.toml'
+$localInstallmentSeedPath = Join-Path $projectRoot 'supabase\local-dev\seed-installments.sql'
 $schemaSource = Join-Path $projectRoot 'supabase\schema.sql'
 $financialRpcMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261121130000_serialize_order_financial_rpcs.sql'
 $softDeleteMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261122100000_soft_delete_and_append_only_history.sql'
@@ -145,6 +146,17 @@ Write-Host 'Applying pending local migrations without resetting the local databa
 $migrationResult = Invoke-SupabaseCli @('migration', 'up', '--workdir', $localWorkspace)
 if ($migrationResult.ExitCode -ne 0) {
   Stop-WithMessage 'Could not apply pending local migrations. No database reset was run; inspect the migration error and local data before taking further action.'
+}
+
+Write-Host 'Applying idempotent local-only installment examples...'
+$localProjectId = [regex]::Match((Get-Content -LiteralPath (Join-Path $localSupabase 'config.toml') -Raw), '(?m)^project_id\s*=\s*"([^"]+)"').Groups[1].Value
+if ($localProjectId -cne 'shopee-lin-local') {
+  Stop-WithMessage 'The configured project is not the isolated Local Supabase project; sample data was not applied.'
+}
+$localDatabaseContainer = "supabase_db_$localProjectId"
+$sampleSeedResult = Invoke-LocalSqlFile $localInstallmentSeedPath $localDatabaseContainer
+if ($sampleSeedResult.ExitCode -ne 0) {
+  Stop-WithMessage 'Could not apply local sample installment data. Existing local data remains in place; no hosted project was targeted.'
 }
 
 if (Test-Path -LiteralPath $legacyImportSqlPath) {
