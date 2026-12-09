@@ -6,6 +6,7 @@ Historical entries for v0.1.0–v0.1.2 are reconstructed from their release bran
 
 ### Fixed
 
+- Hide the zero remaining-balance label and the unavailable Edit action on fully paid Orders rows.
 - Read the transfer note from full-frame VietQR card images when the QR fills most of the image; preserve the original uploaded image.
 - Keep snapshot-backed product details consistent when editing an order by making those details read-only while preserving supported date/amount edits.
 

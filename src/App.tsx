@@ -1591,14 +1591,14 @@ function OrdersPanel({ orders, allocations, cycles, isAdmin, hasPaymentQr, onPay
             <td data-label="Đơn Hàng">{order.item_snapshot?.items?.length
               ? <OrderItemSnapshotList items={order.item_snapshot.items} />
               : <div className="order-item-lines">{itemLines.map((line, index) => <span key={`${index}-${line}`}>{line}</span>)}</div>}</td>
-            <td className="amount-cell" data-label="Số Tiền"><strong>{formatVnd(order.amount)}</strong>{allocated > 0 && state !== 'deleted' && <small>Còn {formatVnd(remainingFor(order))}</small>}</td>
+            <td className="amount-cell" data-label="Số Tiền"><strong>{formatVnd(order.amount)}</strong>{allocated > 0 && state !== 'deleted' && remainingFor(order) > 0 && <small>Còn {formatVnd(remainingFor(order))}</small>}</td>
             <td data-label="Kỳ">{cycle ? `${cycle}${closed ? ' · Đã Khóa' : ''}` : 'Chưa Xác Định'}</td>
             <td className="status-cell" data-label="Trạng Thái"><span className={`order-status ${state}`}>{statusLabels[state]}</span></td>
             {isAdmin && <td data-label="Hành Động"><div className="order-actions">
               {isAdmin && <a className={`icon-button ${orderUrl ? '' : 'disabled-action'}`} href={orderUrl ?? undefined} target="_blank" rel="noopener noreferrer" aria-label={orderUrl ? 'Xem Đơn Trên Shopee' : 'Chưa Có Mã Đơn Shopee'} title={orderUrl ? 'Xem Đơn Trên Shopee' : 'Chưa Có Mã Đơn Shopee'} aria-disabled={!orderUrl} onClick={(event) => { if (!orderUrl) event.preventDefault() }}><Eye size={18} /></a>}
               {isAdmin && state === 'deleted' && <button className={`icon-button ${closed ? 'disabled-action' : ''}`} type="button" aria-label="Khôi Phục Đơn" title={closed ? 'Mở khóa kỳ để khôi phục' : 'Khôi Phục Đơn'} disabled={closed} onClick={() => void restoreOrder(order)}><RotateCcw size={18} /></button>}
               {isAdmin && state !== 'deleted' && state !== 'cancelled' && !closed && <>
-                <button className={`icon-button ${state === 'paid' ? 'disabled-action' : ''}`} type="button" aria-label="Sửa Đơn" title={state === 'paid' ? 'Đơn đã thanh toán không thể chỉnh sửa' : 'Sửa Đơn'} disabled={state === 'paid'} onClick={() => setEditing(order)}><Pencil size={18} /></button>
+                {state !== 'paid' && <button className="icon-button" type="button" aria-label="Sửa Đơn" title="Sửa Đơn" onClick={() => setEditing(order)}><Pencil size={18} /></button>}
                 {state !== 'paid' && (canSoftDelete ? <button className="icon-button" type="button" aria-label="Xóa Đơn" title="Xóa Đơn" onClick={() => void softDeleteOrder(order)}><Trash2 size={18} /></button> : <button className="icon-button" type="button" aria-label="Hủy Đơn" title="Chỉ hủy khi Shopee dừng đơn trước khi hoàn tất; nhập tiền đã hoàn nếu có." onClick={() => void cancelOrder(order)}><CircleX size={18} /></button>)}
               </>}
             </div></td>}
