@@ -153,5 +153,6 @@ The following section records the initial Viewer refresh contract. Where it conf
 ### Final candidate evidence — 2026-12-10
 
 - Orders snapshot detail and confidently parsed legacy descriptions now use `Loại: …` and `SL: …` in a compact item metadata row. Ambiguous descriptions remain untouched. Paid-order UI hides `Còn 0 ₫` and Edit.
-- Build passed. Full local Playwright: **732 passed, 30 skipped, 0 failed / 762** on source HEAD `043392f8e95717c738f3c929ecab6980c8d76c44` plus the source patch noted in `docs/implementation-notes.md`.
+- Build passed. Full local Playwright: **732 passed, 30 skipped, 0 failed / 762** on the source patch now committed as `0ef3d6c`, and the QA test patch now committed as `93356d7`. The source patch matches the tested snapshot (SHA-256 in `docs/implementation-notes.md`).
 - Release remains NO-GO: no exact-tree remote CI, PR #78 is stale/Draft, Preview Admin and email gates remain open, customer visual acceptance and physical QR/touch review remain open, and Production asset smoke returns 404.
+- Both commits are still local. The Local-first release policy requires customer review of the updated UI against Docker Supabase before pushing to GitHub for a Staging Preview. No new Preview or remote CI has been triggered.
