@@ -14,9 +14,17 @@ $installmentGuardsMigrationSource = Join-Path $projectRoot 'supabase\migrations\
 $orderCompletionRulesMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261122140000_enforce_order_completion_rules.sql'
 $profileAvatarMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261122120000_profile_avatars.sql'
 $perPlanQrMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261202110000_per_installment_plan_payment_qr.sql'
+$orderItemSnapshotMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261203173221_add_order_item_snapshot.sql'
+$createOrderWithSnapshotMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261203174519_create_order_with_snapshot.sql'
+$carryForwardCycleBalanceMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261203175647_carry_forward_order_cycle_opening.sql'
+$updateOrderDeliveryMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261203180501_update_order_for_delivery_atomic.sql'
+$orderIdempotencyMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261203181306_enforce_shopee_order_idempotency.sql'
+$optionalOrderImageMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261204183000_add_optional_order_item_image_url.sql'
+$orderCreateAttestationMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261205120000_require_order_create_attestation_and_idempotency.sql'
 $reportEmailMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261206110000_report_email_send_log.sql'
 $reportSnapshotMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261206130000_report_email_snapshot_and_retention.sql'
 $reportSnapshotAdminMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261206140000_report_email_admin_snapshot_and_stable_plan_order.sql'
+$profileSelectGrantMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261210180000_profiles_select_grant.sql'
 $reportEmailFunctionSource = Join-Path $projectRoot 'supabase\functions\send-report\index.ts'
 $reportEmailRendererSource = Join-Path $projectRoot 'supabase\functions\send-report\report-email-content.ts'
 $reportSnapshotSource = Join-Path $projectRoot 'supabase\functions\send-report\report-snapshot.ts'
@@ -106,9 +114,17 @@ Copy-Item -LiteralPath $profileAvatarMigrationSource -Destination (Join-Path $mi
 Copy-Item -LiteralPath $installmentGuardsMigrationSource -Destination (Join-Path $migrationDir '20261122130000_installment_payment_guards.sql') -Force
 Copy-Item -LiteralPath $orderCompletionRulesMigrationSource -Destination (Join-Path $migrationDir '20261122140000_enforce_order_completion_rules.sql') -Force
 Copy-Item -LiteralPath $perPlanQrMigrationSource -Destination (Join-Path $migrationDir '20261202110000_per_installment_plan_payment_qr.sql') -Force
+Copy-Item -LiteralPath $orderItemSnapshotMigrationSource -Destination (Join-Path $migrationDir '20261203173221_add_order_item_snapshot.sql') -Force
+Copy-Item -LiteralPath $createOrderWithSnapshotMigrationSource -Destination (Join-Path $migrationDir '20261203174519_create_order_with_snapshot.sql') -Force
+Copy-Item -LiteralPath $carryForwardCycleBalanceMigrationSource -Destination (Join-Path $migrationDir '20261203175647_carry_forward_order_cycle_opening.sql') -Force
+Copy-Item -LiteralPath $updateOrderDeliveryMigrationSource -Destination (Join-Path $migrationDir '20261203180501_update_order_for_delivery_atomic.sql') -Force
+Copy-Item -LiteralPath $orderIdempotencyMigrationSource -Destination (Join-Path $migrationDir '20261203181306_enforce_shopee_order_idempotency.sql') -Force
+Copy-Item -LiteralPath $optionalOrderImageMigrationSource -Destination (Join-Path $migrationDir '20261204183000_add_optional_order_item_image_url.sql') -Force
+Copy-Item -LiteralPath $orderCreateAttestationMigrationSource -Destination (Join-Path $migrationDir '20261205120000_require_order_create_attestation_and_idempotency.sql') -Force
 Copy-Item -LiteralPath $reportEmailMigrationSource -Destination (Join-Path $migrationDir '20261206110000_report_email_send_log.sql') -Force
 Copy-Item -LiteralPath $reportSnapshotMigrationSource -Destination (Join-Path $migrationDir '20261206130000_report_email_snapshot_and_retention.sql') -Force
 Copy-Item -LiteralPath $reportSnapshotAdminMigrationSource -Destination (Join-Path $migrationDir '20261206140000_report_email_admin_snapshot_and_stable_plan_order.sql') -Force
+Copy-Item -LiteralPath $profileSelectGrantMigrationSource -Destination (Join-Path $migrationDir '20261210180000_profiles_select_grant.sql') -Force
 $localFunctionDir = Join-Path $localSupabase 'functions\send-report'
 New-Item -ItemType Directory -Force -Path $localFunctionDir | Out-Null
 Copy-Item -LiteralPath $reportEmailFunctionSource -Destination (Join-Path $localFunctionDir 'index.ts') -Force
