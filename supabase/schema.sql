@@ -1536,6 +1536,8 @@ create policy "profile avatar owner uploads" on storage.objects for insert to au
 revoke insert, update, delete, truncate on table public.profiles, public.payment_settings, public.billing_cycles, public.orders,
   public.payments, public.payment_allocations, public.installment_plans, public.installment_payments,
   public.ledger_entries, public.cycle_closings, public.report_email_send_requests from public, anon, authenticated;
+revoke all privileges on table public.profiles from public, anon;
+grant select on table public.profiles to authenticated;
 grant select on table public.report_email_send_requests to authenticated;
 grant select, insert, update, delete on table public.report_email_send_requests to service_role;
 revoke all on function public.get_report_email_snapshot() from public, anon, authenticated;

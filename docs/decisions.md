@@ -306,3 +306,7 @@ Render the Overview heading as **Tổng Quan Tài Chính**. On the Viewer Trả 
 The customer clarified that Viewer should not use Admin's `-management` routes and proposed explicit role paths. Use `/orders/viewer` and `/installments/viewer` for Viewer, and `/orders/admin` and `/installments/admin` for Admin. Admin-only pages retain `/report`, `/accounts-management`, and `/payments-management`. After role resolution, normalize mismatched role paths and previous `*-management` detail URLs to the signed-in role's canonical path, preserving unrelated query/hash state. Paths select navigation only and never grant permissions; server-side authorization and Supabase RLS remain authoritative.
 
 On successful sign-out from a role-specific Orders or Installments route, reset the logical tab and browser path to Overview (`/`). This prevents the next session from inheriting the prior user's selected tab; preserve direct-link destinations when a user signs in before any prior session.
+
+## 2026-12-10 — Compact product metadata in Orders
+
+Show product name first, then concise `Loại: …` and `SL: …` metadata for structured item snapshots and for legacy descriptions only when the product name, `Phân loại hàng`, variant, and trailing quantity can be parsed unambiguously. Keep ambiguous legacy text intact; do not guess product boundaries or discard original details.

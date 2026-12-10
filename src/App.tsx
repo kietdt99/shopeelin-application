@@ -1192,6 +1192,27 @@ function orderDescriptionLines(description: string) {
   return reliable ? chunks : [flat]
 }
 
+function parseLegacyOrderItemLine(line: string) {
+  const match = line.match(/^(.*?)\s+Phân loại hàng:\s*(.*?)\s+x(\d+)$/i)
+  const name = match?.[1]?.trim()
+  const variant = match?.[2]?.trim()
+  const quantity = match?.[3]
+  if (!name || !variant || !quantity) return null
+  return { name, variant, quantity }
+}
+
+function OrderDescriptionList({ lines }: { lines: string[] }) {
+  return <div className="order-item-lines">{lines.map((line, index) => {
+    const item = parseLegacyOrderItemLine(line)
+    return item
+      ? <span className="order-description-item" key={`${index}-${line}`}>
+        <strong>{item.name}</strong>
+        <span className="order-item-snapshot-meta"><span>Loại: {item.variant}</span><span>SL: {item.quantity}</span></span>
+      </span>
+      : <span key={`${index}-${line}`}>{line}</span>
+  })}</div>
+}
+
 const shopeeProductImageHost = 'down-vn.img.susercontent.com'
 
 function safeShopeeProductImageUrl(value?: string | null): string | null {
@@ -1226,8 +1247,10 @@ function OrderItemSnapshotList({ items }: { items: OrderItemSnapshot['items'] })
       <OrderItemThumbnail name={item.name} imageUrl={'image_url' in item ? item.image_url : undefined} />
       <span className="order-item-snapshot-copy">
         <strong>{item.name}</strong>
-        {item.variant && <span>{item.variant}</span>}
-        <span>× {item.quantity}</span>
+        <span className="order-item-snapshot-meta">
+          {item.variant && <span>Loại: {item.variant}</span>}
+          <span>SL: {item.quantity}</span>
+        </span>
       </span>
     </li>)}
   </ul>
@@ -1590,7 +1613,7 @@ function OrdersPanel({ orders, allocations, cycles, isAdmin, hasPaymentQr, onPay
             <td data-label="Ngày">{formatDate(order.placed_at)}</td>
             <td data-label="Đơn Hàng">{order.item_snapshot?.items?.length
               ? <OrderItemSnapshotList items={order.item_snapshot.items} />
-              : <div className="order-item-lines">{itemLines.map((line, index) => <span key={`${index}-${line}`}>{line}</span>)}</div>}</td>
+              : <OrderDescriptionList lines={itemLines} />}</td>
             <td className="amount-cell" data-label="Số Tiền"><strong>{formatVnd(order.amount)}</strong>{allocated > 0 && state !== 'deleted' && remainingFor(order) > 0 && <small>Còn {formatVnd(remainingFor(order))}</small>}</td>
             <td data-label="Kỳ">{cycle ? `${cycle}${closed ? ' · Đã Khóa' : ''}` : 'Chưa Xác Định'}</td>
             <td className="status-cell" data-label="Trạng Thái"><span className={`order-status ${state}`}>{statusLabels[state]}</span></td>

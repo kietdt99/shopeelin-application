@@ -192,6 +192,7 @@ textarea { width: 100%; min-height: 96px; border: 1px solid #d6d3d1; border-radi
 .order-item-snapshot-lines .order-item-thumbnail { width: 48px; height: 48px; flex-basis: 48px; }
 .order-item-snapshot-copy { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .order-item-snapshot-copy strong { color: inherit; font-weight: 600; }
+.order-item-snapshot-meta { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 12px; row-gap: 2px; color: #716b67; }
 .payment-confirmation-summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 16px; padding: 14px; border: 1px solid #e7e5e4; border-radius: 12px; background: #faf9f8; }
 .payment-confirmation-summary span { color: #625c58; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; }
@@ -1074,6 +1075,8 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .orders-table .order-row.is-deleted { color: #8b8784; background: #f5f4f3; }
 .order-item-lines { display: grid; gap: 7px; min-width: 180px; max-width: none; }
 .order-item-lines > span { line-height: 1.4; overflow-wrap: anywhere; }
+.order-description-item { display: grid; gap: 2px; }
+.order-description-item strong { font-weight: 600; }
 .amount-cell small { display: block; margin-top: 6px; color: #716b67; font-size: .82rem; }
 .amount-cell { white-space: nowrap; }
 .selection-cell { text-align: center; }
@@ -1767,8 +1770,24 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 @media (max-width: 380px) {
   .mobile-app-header { grid-template-columns: minmax(0,1fr) minmax(0,1fr) 44px; }
   .mobile-header-account strong { font-size: .72rem; }
-  .mobile-installment-card { grid-template-columns: 52px minmax(0,1fr); gap: 8px; padding: 8px; }
-  .mobile-product-art { width: 52px; height: 52px; }
+  /* Keep both payment actions reachable on the smallest supported phone viewport. */
+  .main-area { gap: 7px; padding-top: 9px; }
+  .mobile-overview-presentation { gap: 7px; }
+  .mobile-overview-heading { min-height: 60px; padding-top: 0; }
+  .mobile-overview-heading h1 { margin-bottom: 2px; }
+  .mobile-overview-heading p { display: none; }
+  .mobile-section-heading { margin-top: 0; }
+  .mobile-shopee-debt-card { padding: 10px 12px; }
+  .mobile-debt-amount { margin: 7px 0 5px; font-size: clamp(1.55rem,7vw,1.9rem); }
+  .mobile-card-action { min-height: 36px; margin-top: 6px; }
+  .mobile-cycle-card { gap: 0; padding: 8px 10px; }
+  .mobile-cycle-card h2 { margin: 1px 0 0; font-size: .82rem; }
+  .mobile-cycle-card p { display: none; }
+  .mobile-installment-card { grid-template-columns: 48px minmax(0,1fr); gap: 7px; padding: 7px; }
+  .mobile-product-art { width: 48px; height: 48px; }
+  .mobile-installment-copy { gap: 3px; }
+  .mobile-card-action,
+  .mobile-installment-copy .overview-installment-pay-button { min-height: 44px; }
 }
 
 /* Keep detailed installment cards pastel while preserving clear text contrast. */
