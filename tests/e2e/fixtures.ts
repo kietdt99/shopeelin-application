@@ -780,6 +780,15 @@ export async function openProfile(page: Page) {
   return dialog
 }
 
+export async function openLocalAccountPicker(page: Page) {
+  const heading = page.getByRole('heading', { name: 'Chọn Tài Khoản' })
+  if (await heading.isVisible().catch(() => false)) return
+  const brandTrigger = page.getByTestId('login-brand-trigger')
+  await expect(brandTrigger).toBeVisible()
+  for (let tap = 0; tap < 5; tap += 1) await brandTrigger.click()
+  await expect(heading).toBeVisible()
+}
+
 export async function signIn(page: Page, role: TestRole) {
   const shortcut = page.getByTestId(role === 'admin' ? 'local-login-admin' : 'local-login-tester')
   if (await shortcut.isVisible().catch(() => false)) {

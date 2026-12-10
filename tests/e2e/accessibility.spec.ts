@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { test, expect, mockSupabase, signIn, navigateToAppTab, openAppNavigation } from './fixtures'
+import { test, expect, mockSupabase, signIn, navigateToAppTab, openAppNavigation, openLocalAccountPicker } from './fixtures'
 import type { Page } from '@playwright/test'
 
 type AccessibilityFinding = { surface: string; id: string; impact: string | undefined; help: string; targets: string[]; failureSummaries: string[] }
@@ -28,6 +28,7 @@ test('Login and authenticated application surfaces pass automated accessibility 
   testInfo.setTimeout(60_000)
   const findings: AccessibilityFinding[] = []
   await page.goto('/')
+  await openLocalAccountPicker(page)
   await expect(page.getByRole('heading', { name: 'Chọn Tài Khoản' })).toBeVisible()
   findings.push(...await collectAccessibilityViolations(page, 'Local account picker'))
 
@@ -51,7 +52,7 @@ test('Login and authenticated application surfaces pass automated accessibility 
   await expect(page.getByRole('heading', { name: 'Quản Lý Tài Khoản' })).toBeVisible()
   findings.push(...await collectAccessibilityViolations(page, 'Admin account management'))
 
-  const profileButton = page.getByRole('button', { name: 'Hồ Sơ', exact: true }).filter({ visible: true }).first()
+  const profileButton = page.getByRole('button', { name: 'Mở Hồ Sơ', exact: true }).filter({ visible: true }).first()
   if (await profileButton.isVisible()) {
     await profileButton.click()
     await expect(page.getByRole('dialog', { name: 'Hồ Sơ' })).toBeVisible()
@@ -81,7 +82,7 @@ test('Viewer payment and order surfaces pass automated accessibility checks', as
   })
   await signIn(page, 'viewer')
 
-  await page.getByRole('button', { name: 'Thanh Toán' }).click()
+  await page.locator('.overview-debt-card, .mobile-shopee-debt-card').getByRole('button', { name: 'Thanh Toán', exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'Thanh toán' })).toBeVisible()
   findings.push(...await collectAccessibilityViolations(page, 'Viewer payment dialog'))
   await page.getByRole('button', { name: 'Đóng' }).click()

@@ -25,7 +25,7 @@ test('local design preview renders without backend requests or persistent storag
 
   await page.goto('/?demo=design')
   await expect(page.locator('.local-preview')).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Tổng quan tài chính' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Tổng Quan Tài Chính' })).toBeVisible()
   expect(deniedRequests).toEqual([])
 
   await page.setViewportSize({ width: 1280, height: 800 })

@@ -58,7 +58,7 @@ test('Admin New Report previews current debt, nonzero cycles, active plans, and 
   await expect(installmentProgress).toHaveAttribute('aria-valuenow', '17')
   await expect(installmentProgress).toHaveAttribute('aria-valuetext', 'Đã góp 3.599.000 ₫ trên tổng 21.599.000 ₫')
   await expect(email.getByText('Headphones')).toHaveCount(0)
-  await expect(email.getByRole('link', { name: 'Mở ShopeeLin để xem chi tiết' })).toHaveAttribute('href', /\/installments-management(?:\?|$)/)
+  await expect(email.getByRole('link', { name: 'Mở ShopeeLin để xem chi tiết' })).toHaveAttribute('href', /\/installments\/admin(?:\?|$)/)
   await expect(page.getByRole('button', { name: 'Xuất Excel' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Lưu PDF' })).toHaveCount(0)
   await expectNoHorizontalOverflow()
