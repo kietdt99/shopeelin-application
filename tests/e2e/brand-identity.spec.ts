@@ -56,6 +56,12 @@ test('login form renders the Sen Vuon logo', async ({ page }) => {
 
 test('local account picker also renders the Sen Vuon logo', async ({ page }) => {
   await page.goto('/')
+  const brandTrigger = page.getByTestId('login-brand-trigger')
+  await expect(brandTrigger).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Chọn Tài Khoản' })).toHaveCount(0)
+  for (let tap = 0; tap < 5; tap += 1) {
+    await brandTrigger.click()
+  }
   await expect(page.getByRole('heading', { name: 'Chọn Tài Khoản' })).toBeVisible()
   await expectVisibleLotusLogo(page.locator('.auth-card .login-brand .shopeelin-brand__mark'))
   await expectSingleLineWordmark(page.locator('.auth-card .login-brand .shopeelin-brand__wordmark'))
@@ -73,7 +79,7 @@ test('loading overlay renders the Sen Vuon logo while app data is pending', asyn
 })
 
 for (const role of ['admin', 'viewer'] as const) {
-  test(`${role} overview uses the shared mint debt and pink installment visual language`, async ({ page }) => {
+  test(`${role} overview keeps Shopee debt distinct from installment cards`, async ({ page }) => {
     await page.goto('/')
     await mockSupabase(page, role, {
       installmentSummary: [
@@ -86,7 +92,7 @@ for (const role of ['admin', 'viewer'] as const) {
     const debt = page.locator('.overview-debt-card:visible, .mobile-shopee-debt-card:visible').first()
     const installment = page.locator('.overview-installment-card:visible, .mobile-installment-card:visible').filter({ hasText: 'S25 Ultra' })
     await expect(debt).toBeVisible()
-    await expect(debt).toContainText('Công nợ Shopee')
+    await expect(page.getByRole('heading', { name: 'Công Nợ Shopee', exact: true })).toBeVisible()
     await expect(installment).toBeVisible()
     await expect(page.locator('.overview-installment-card, .mobile-installment-card').filter({ hasText: 'Headphones' })).toHaveCount(0)
 
@@ -97,13 +103,20 @@ for (const role of ['admin', 'viewer'] as const) {
       const art = installment.querySelector<HTMLElement>('.overview-product-art, .mobile-product-art')!
       return {
         debtBackground: getComputedStyle(debt).backgroundImage,
+        installmentBackgroundColor: getComputedStyle(installment).backgroundColor,
         installmentBackground: getComputedStyle(installment).backgroundImage,
         installmentBorder: getComputedStyle(installment).borderColor,
+        productArtBackgroundColor: getComputedStyle(art).backgroundColor,
         productArtBackground: getComputedStyle(art).backgroundImage,
       }
     })
     expect(surfaces.debtBackground).toMatch(/(?:232,\s*248,\s*239|217,\s*241,\s*228|231,\s*247,\s*238|229,\s*247,\s*237)/)
-    expect(`${surfaces.installmentBackground} ${surfaces.installmentBorder} ${surfaces.productArtBackground}`).toMatch(/(?:255,\s*(?:248|249|246),\s*(?:251|252|250)|253,\s*(?:235|238|232),\s*(?:243|245|240)|239,\s*194,\s*212|242,\s*220,\s*229)/)
+    if ((page.viewportSize()?.width ?? 1280) <= 520) {
+      expect(surfaces.installmentBackgroundColor).toBe('rgba(255, 255, 255, 0.94)')
+      expect(surfaces.productArtBackgroundColor).toBe('rgb(255, 255, 255)')
+    } else {
+      expect(`${surfaces.installmentBackground} ${surfaces.installmentBorder} ${surfaces.productArtBackground}`).toMatch(/(?:255,\s*(?:248|249|246),\s*(?:251|252|250)|253,\s*(?:235|238|232),\s*(?:243|245|240)|239,\s*194,\s*212|242,\s*220,\s*229)/)
+    }
     expect(surfaces.debtBackground).not.toContain('238, 77, 45')
   })
 }

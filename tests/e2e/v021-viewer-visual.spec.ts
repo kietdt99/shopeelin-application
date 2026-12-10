@@ -108,7 +108,7 @@ test('Viewer first fold at 320x568 shows both debts and payment actions with dir
   const navigation = await openAppNavigation(page)
   await expect(navigation.getByRole('button', { name: 'Đơn Hàng', exact: true })).toBeVisible()
   await expect(navigation.getByRole('button', { name: 'Trả Góp', exact: true })).toBeVisible()
-  await expect(page.getByText('Xem chi tiết', { exact: false })).toHaveCount(0)
+  await expect(page.locator('.mobile-cycle-card > button')).toHaveCount(0)
   await page.locator('.mobile-drawer-close').click()
 
   const shopeeCard = page.locator('.mobile-shopee-debt-card')
@@ -117,12 +117,18 @@ test('Viewer first fold at 320x568 shows both debts and payment actions with dir
   await expect(installmentCard).toContainText('18.000.000')
   const shopeeAction = shopeeCard.getByRole('button', { name: 'Thanh Toán', exact: true })
   await expect(shopeeAction).toBeVisible()
+  const installmentAmount = installmentCard.locator('.mobile-installment-copy > p')
+  const installmentAction = installmentCard.getByRole('button', { name: 'Mở QR thanh toán S25 Ultra' })
+  await expect(installmentAmount).toBeVisible()
+  await expect(installmentAction).toBeVisible()
+  await expect(installmentAction).toBeEnabled()
 
   const firstFoldGeometry = await page.evaluate(() => {
     const selectors = [
       '.mobile-shopee-debt-card .mobile-debt-amount',
       '.mobile-shopee-debt-card .mobile-card-action',
-      '.mobile-installment-card',
+      '.mobile-installment-card .mobile-installment-copy > p',
+      '.mobile-installment-card .overview-installment-pay-button',
     ]
     return selectors.map((selector) => {
       const element = document.querySelector<HTMLElement>(selector)
@@ -135,7 +141,7 @@ test('Viewer first fold at 320x568 shows both debts and payment actions with dir
     expect(item.missing, `${item.selector} should exist`).toBe(false)
     expect(item.visible, `${item.selector} should be visible`).toBe(true)
     expect(item.top!, `${item.selector} should start within the initial viewport`).toBeGreaterThanOrEqual(0)
-    expect(item.bottom, `${item.selector} should fit within 320x568 without scrolling`).toBeLessThanOrEqual(568)
+    expect.soft(item.bottom, `${item.selector} should fit within 320x568 without scrolling`).toBeLessThanOrEqual(568)
   }
   await page.screenshot({ path: testInfo.outputPath('viewer-first-fold-320x568.png') })
 })
@@ -213,7 +219,7 @@ test('Viewer Overview and Orders pass automated WCAG 2.1 A/AA scans', async ({ p
     findings.push(...result.violations.map((item) => `${surface}: ${item.id} — ${item.help}: ${item.nodes.map((node) => `${node.target.join(' ')} (${node.failureSummary ?? 'no failure summary'})`).join('; ')}`))
   }
 
-  await expect(page.locator('.overview-debt-card h2:visible, .mobile-shopee-debt-card .mobile-debt-card-top strong:visible').first()).toHaveText('Công nợ Shopee')
+  await expect(page.getByRole('heading', { name: 'Công Nợ Shopee', exact: true })).toBeVisible()
   await scan('Viewer Overview')
   await navigateToAppTab(page, 'orders')
   await expect(page.getByRole('heading', { name: 'Đơn hàng' })).toBeVisible()
@@ -226,7 +232,7 @@ test('Viewer Reports route redirects to Orders and direct navigation omits Repor
   await page.goto('/?tab=reports')
   await signIn(page, 'viewer')
   await expect(page.getByRole('heading', { name: 'Đơn hàng' })).toBeVisible()
-  await expect(page).toHaveURL((url) => url.pathname === '/orders-management' && !url.searchParams.has('tab'))
+  await expect(page).toHaveURL((url) => url.pathname === '/orders/viewer' && !url.searchParams.has('tab'))
   const navigation = await openAppNavigation(page)
   await expect(navigation.getByRole('button', { name: 'Đơn Hàng', exact: true })).toBeVisible()
   await expect(navigation.getByRole('button', { name: 'Trả Góp', exact: true })).toBeVisible()
@@ -240,10 +246,10 @@ test('Viewer Reports route redirects to Orders and direct navigation omits Repor
   await expect(page.getByRole('heading', { name: 'Trả Góp' })).toBeVisible()
   await page.goBack()
   await expect(page.getByRole('heading', { name: 'Đơn hàng' })).toBeVisible()
-  await expect(page).toHaveURL((url) => url.pathname === '/orders-management' && !url.searchParams.has('tab'))
+  await expect(page).toHaveURL((url) => url.pathname === '/orders/viewer' && !url.searchParams.has('tab'))
   await page.goForward()
   await expect(page.getByRole('heading', { name: 'Trả Góp' })).toBeVisible()
-  await expect(page).toHaveURL((url) => url.pathname === '/installments-management' && !url.searchParams.has('tab'))
+  await expect(page).toHaveURL((url) => url.pathname === '/installments/viewer' && !url.searchParams.has('tab'))
 })
 
 test('Reduced motion removes installment progress and payment-action transitions', async ({ page }) => {
@@ -309,7 +315,7 @@ test('Viewer key path has visible keyboard focus in navigation order and 44px to
     if (viewport.width === 320) {
       if (await page.getByRole('dialog', { name: 'Menu ShopeeLin' }).isVisible()) await page.getByRole('dialog', { name: 'Menu ShopeeLin' }).getByRole('button', { name: 'Đóng menu' }).click()
       await navigateToAppTab(page, 'overview')
-      await expect(page.getByRole('heading', { name: 'Tổng quan tài chính' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Tổng Quan Tài Chính' })).toBeVisible()
     }
     const geometry = await page.evaluate(() => {
       const selectors = [
@@ -337,7 +343,7 @@ test('Admin overview and installment controls remain available after Viewer refr
   await signIn(page, 'admin')
   await expect(page.locator('.app-shell-viewer')).toHaveCount(0)
   await expect(page.locator('.mobile-overview-presentation')).toHaveCount(1)
-  await expect(page.getByRole('heading', { name: 'Tổng quan tài chính', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Tổng Quan Tài Chính', exact: true })).toBeVisible()
   await navigateToAppTab(page, 'installments')
   await expect(page.getByRole('button', { name: 'Tạo Khoản Trả Góp' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Ghi Nhận Lần Góp' }).first()).toBeVisible()

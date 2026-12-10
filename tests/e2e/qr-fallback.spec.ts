@@ -17,10 +17,10 @@ test('Viewer sees the no-QR fallback and cannot open payment without a configure
   await signIn(page, 'viewer')
 
   const card = page.locator('.overview-debt-card')
-  await expect(card.getByRole('heading', { name: 'Công nợ Shopee' })).toBeVisible()
+  await expect(card).toHaveAttribute('aria-label', 'Công Nợ Shopee')
   await expect(card.getByText('Hiện không còn dư nợ Shopee.')).toBeVisible()
   await expect(card.getByRole('img', { name: 'Ảnh QR thanh toán' })).toHaveCount(0)
-  await expect(card.getByRole('button', { name: 'Mở mã QR thanh toán dư nợ Shopee' })).toBeDisabled()
+  await expect(card.getByRole('button', { name: 'Thanh Toán', exact: true })).toBeDisabled()
   await expect(page.getByRole('dialog', { name: 'Thanh toán' })).toHaveCount(0)
   await expect(page.getByText('Chưa cấu hình tên người nhận')).toHaveCount(0)
   await expect(page.getByText(/Chưa cấu hình số tài khoản/)).toHaveCount(0)

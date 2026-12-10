@@ -58,7 +58,7 @@ test('signed-in session restores after refresh and reopening Orders in another t
   await signIn(page, 'admin')
   await page.goto(requestedUrl)
   await expect(page.getByRole('heading', { name: 'Quản Lý Đơn Hàng' })).toBeVisible()
-  const canonicalOrdersUrl = `/orders-management?campaign=qa#state=${safeCallbackState}`
+  const canonicalOrdersUrl = `/orders/admin?campaign=qa#state=${safeCallbackState}`
   await expect(page).toHaveURL(canonicalOrdersUrl)
 
   await page.reload()
