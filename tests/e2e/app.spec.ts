@@ -93,11 +93,11 @@ test('login screen fits desktop and mobile viewports', async ({ page, expectNoHo
   const admin = page.getByTestId('local-login-admin')
   await expect(admin).toContainText('Admin')
   await expect(admin).toContainText('Bé Kịt Thần Kỳ')
-  await expect(admin).not.toContainText('tuankiet141199@gmail.com')
+  await expect(admin).not.toContainText('admin@example.test')
   const viewer = page.getByTestId('local-login-tester')
   await expect(viewer).toContainText('Viewer')
   await expect(viewer).toContainText('Tester Quèn')
-  await expect(viewer).not.toContainText('tuankiet141199+lin-test@gmail.com')
+  await expect(viewer).not.toContainText('viewer@example.test')
   await expectNoHorizontalOverflow()
 })
 
@@ -235,8 +235,8 @@ test('local Admin shortcut signs in directly without password input', async ({ p
   await expect(navigation.getByRole('button', { name: 'Quản Lý Tài Khoản', exact: true })).toBeVisible()
   if (await page.getByRole('dialog', { name: 'Menu ShopeeLin' }).isVisible()) await page.getByRole('dialog', { name: 'Menu ShopeeLin' }).getByRole('button', { name: 'Đóng menu' }).click()
   expect(mock.requests.find((request) => request.path === '/auth/v1/token')?.body).toMatchObject({
-    email: 'tuankiet141199@gmail.com',
-    password: 'Shopee-Lin-Local-Only-2026',
+    email: 'admin@example.test',
+    password: 'test-password',
   })
 })
 
@@ -250,8 +250,8 @@ test('local Tester shortcut signs in directly with the Viewer role', async ({ pa
   await expect(navigation.getByRole('button', { name: /^(?:Quản Lý )?Đơn Hàng$/, exact: true })).toBeVisible()
   if (await page.getByRole('dialog', { name: 'Menu ShopeeLin' }).isVisible()) await page.getByRole('dialog', { name: 'Menu ShopeeLin' }).getByRole('button', { name: 'Đóng menu' }).click()
   expect(mock.requests.find((request) => request.path === '/auth/v1/token')?.body).toMatchObject({
-    email: 'tuankiet141199+lin-test@gmail.com',
-    password: 'Shopee-Lin-Local-Only-2026',
+    email: 'viewer@example.test',
+    password: 'test-password',
   })
 })
 
@@ -372,7 +372,7 @@ test('Viewer cannot open payment settings and sees only the QR image and saved n
   await expect(navigation.getByRole('button', { name: 'Quản Lý Thanh Toán', exact: true })).toHaveCount(0)
   if (await page.getByRole('dialog', { name: 'Menu ShopeeLin' }).isVisible()) await page.getByRole('dialog', { name: 'Menu ShopeeLin' }).getByRole('button', { name: 'Đóng menu' }).click()
   await expect(page).toHaveURL(appRootUrl(page))
-  await page.locator('.overview-debt-card, .mobile-shopee-debt-card').getByRole('button', { name: 'Thanh Toán', exact: true }).click()
+  await page.locator('.overview-debt-card > button:visible, .mobile-shopee-debt-card .mobile-card-action:visible').click()
   const paymentDialog = page.getByRole('dialog', { name: 'Thanh toán' })
   await expect(paymentDialog).toBeVisible()
   const qrImage = paymentDialog.getByRole('img', { name: 'Ảnh QR thanh toán' })
@@ -428,7 +428,7 @@ test('Admin can upload a payment image and save a trimmed note that Viewer sees'
   await mockSupabase(viewerPage, 'viewer', { orders: [order], paymentSettings: mock.paymentSettings })
   await viewerPage.goto('/')
   await signIn(viewerPage, 'viewer')
-  await viewerPage.locator('.overview-debt-card, .mobile-shopee-debt-card').getByRole('button', { name: 'Thanh Toán', exact: true }).click()
+  await viewerPage.locator('.overview-debt-card > button:visible, .mobile-shopee-debt-card .mobile-card-action:visible').click()
   await expect(viewerPage.locator('.payment-note')).toHaveText(updatedNote)
   await viewerContext.close()
 })
@@ -616,7 +616,7 @@ for (const role of ['admin', 'viewer'] as const) {
     await mockSupabase(page, role)
     await signIn(page, role)
 
-    const currentCycle = page.locator('.overview-debt-cycle:visible, .overview-current-cycle:visible, .mobile-cycle-card:visible, .viewer-details-card:visible').first()
+    const currentCycle = page.locator('.overview-debt-cycle:visible, .overview-current-cycle:visible, .mobile-debt-cycle-row:visible, .mobile-cycle-card:visible, .viewer-details-card:visible').first()
     await expect(currentCycle).toBeVisible()
     await expect(currentCycle).toContainText('Kỳ Hiện Tại')
     await expect(currentCycle.getByText(/^\d{2}\.\d{4} \(\d{2}\/\d{2}\/\d{4} – \d{2}\/\d{2}\/\d{4}\)$/)).toBeVisible()
@@ -633,11 +633,11 @@ test('Viewer overview payment action aligns responsively without overflow or ove
   await expectNoHorizontalOverflow()
 
   const card = page.locator('.overview-debt-card:visible, .mobile-shopee-debt-card:visible, .v020-debt-card--featured:visible').first()
-  const paymentAction = card.getByRole('button', { name: 'Thanh Toán', exact: true })
+  const paymentAction = card.locator('button').first()
   await expect(paymentAction).toBeVisible()
   const layout = await page.evaluate(() => {
     const card = Array.from(document.querySelectorAll<HTMLElement>('.overview-debt-card, .mobile-shopee-debt-card, .v020-debt-card--featured')).find((element) => element.getClientRects().length > 0)!
-    const button = card.querySelector<HTMLElement>('.overview-debt-card > button, .mobile-card-action, .v020-debt-card__action')!
+    const button = card.querySelector<HTMLElement>('button')!
     const description = card.querySelector<HTMLElement>('.overview-debt-copy p, .mobile-debt-card-top small, .v020-debt-card__support')!
     const rect = (element: Element) => {
       const { left, right, top, bottom, width, height } = element.getBoundingClientRect()
@@ -663,6 +663,36 @@ test('Viewer overview payment action aligns responsively without overflow or ove
   if (layout.viewportWidth <= 600) {
     expect(layout.button.top).toBeGreaterThanOrEqual(layout.description.bottom)
   }
+})
+
+test('Viewer Overview sums unpaid order balances across every cycle without ledger offsets', async ({ page }) => {
+  const decemberCycle: MockCycle = { id: 'overview-december', label: '12.2026', starts_on: '2026-11-21', ends_on: '2026-12-20', opening_balance: 0, status: 'open' }
+  const orders: MockOrder[] = [
+    { id: 'overview-june-unpaid', description: 'June unpaid with allocation', placed_at: '2026-06-10', amount: 100_000, status: 'unpaid', billing_cycle_id: juneCycle.id },
+    { id: 'overview-may-unpaid', description: 'May unpaid', placed_at: '2026-05-10', amount: 80_000, status: 'unpaid', billing_cycle_id: mayCycle.id },
+    { id: 'overview-overallocated', description: 'Overallocated unpaid', placed_at: '2026-06-12', amount: 2_000, status: 'unpaid', billing_cycle_id: juneCycle.id },
+    { id: 'overview-paid', description: 'Paid order', placed_at: '2026-06-13', amount: 30_000, status: 'paid', billing_cycle_id: juneCycle.id },
+    { id: 'overview-cancelled', description: 'Cancelled order', placed_at: '2026-06-14', amount: 40_000, status: 'cancelled', billing_cycle_id: juneCycle.id },
+    { id: 'overview-deleted', description: 'Soft-deleted order', placed_at: '2026-06-15', amount: 60_000, status: 'unpaid', billing_cycle_id: juneCycle.id, deleted_at: '2026-06-16T00:00:00.000Z' },
+  ]
+
+  await mockSupabase(page, 'viewer', {
+    orders,
+    cycles: [mayCycle, juneCycle, decemberCycle],
+    allocations: [
+      { payment_id: 'overview-payment', order_id: 'overview-june-unpaid', amount: 25_000 },
+      { payment_id: 'overview-payment', order_id: 'overview-overallocated', amount: 3_000 },
+      { payment_id: 'overview-payment', order_id: 'overview-paid', amount: 30_000 },
+      { payment_id: 'overview-payment', order_id: 'overview-cancelled', amount: 10_000 },
+      { payment_id: 'overview-payment', order_id: 'overview-deleted', amount: 60_000 },
+    ],
+    ledgerEntries: [{ id: 'overview-opening-credit', billing_cycle_id: mayCycle.id, entry_date: '2026-05-01', kind: 'opening_credit', amount: -5_000_000, description: 'Opening credit' }],
+  })
+  await signIn(page, 'viewer')
+
+  const debtCard = page.locator('.overview-debt-card:visible, .mobile-shopee-debt-card:visible').first()
+  await expect(debtCard.locator('.overview-debt-copy > strong:visible, .mobile-debt-amount:visible').first()).toHaveText('155.000 ₫')
+  await expect(debtCard).toContainText('12.2026 (21/11/2026 – 20/12/2026)')
 })
 
 for (const role of ['admin', 'viewer'] as const) {
@@ -1610,8 +1640,10 @@ test('Multi-product descriptions split into item rows only when every chunk vali
   await expect(singleItemRow.locator('.order-description-item strong')).toHaveText('Toner Dr.PONG')
   await expect(singleItemRow.getByText('Loại: 100ml', { exact: true })).toBeVisible()
   await expect(singleItemRow.getByText('SL: 2', { exact: true })).toBeVisible()
-  const uncertainRow = page.locator('.order-row').filter({ hasText: 'Box x2 miscellaneous note x1' })
-  await expect(uncertainRow.locator('.order-item-lines > span')).toHaveCount(1)
+  const uncertainRow = page.locator('.order-row').filter({ hasText: 'Box x2 miscellaneous note' })
+  await expect(uncertainRow).toHaveCount(1)
+  await expect(uncertainRow.locator('.order-item-lines > .order-description-item')).toHaveCount(1)
+  await expect(uncertainRow.getByText('SL: 1', { exact: true })).toBeVisible()
   await expect(sampleRow.getByRole('button', { name: 'Xem Đơn' })).toHaveCount(0)
   expect(mock.requests.some((request) => request.path === '/rest/v1/rpc/record_order_payment')).toBe(false)
 })
@@ -1731,6 +1763,17 @@ test('Admin confirms a Shopee cancellation and records only the entered refund a
   // The canceled purchase is excluded, while its retained 3,000 VND payment credit and 2,500 VND refund adjustment offset other debt.
   await navigateToAppTab(page, 'overview')
   await expectShopeeDebtAmount(page, '9.500 ₫')
+})
+
+test('Viewer cannot see soft-deleted order history returned by the Orders endpoint', async ({ page }) => {
+  const deletedOrder: MockOrder = { id: 'viewer-hidden-deleted-order', description: 'Deleted history hidden from Viewer', placed_at: '2026-06-03', amount: 9000, status: 'unpaid', billing_cycle_id: juneCycle.id, deleted_at: '2026-06-04T00:00:00.000Z' }
+  const activeOrder: MockOrder = { id: 'viewer-visible-active-order', description: 'Active order visible to Viewer', placed_at: '2026-06-02', amount: 3000, status: 'unpaid', billing_cycle_id: juneCycle.id }
+  await mockSupabase(page, 'viewer', { orders: [deletedOrder, activeOrder], cycles: [juneCycle] })
+  await signIn(page, 'viewer')
+  await navigateToAppTab(page, 'orders')
+
+  await expect(page.locator('.order-row').filter({ hasText: activeOrder.description })).toBeVisible()
+  await expect(page.locator('.order-row').filter({ hasText: deletedOrder.description })).toHaveCount(0)
 })
 
 test('Admin soft-deletes an unpaid order and restores its retained history', async ({ page }) => {

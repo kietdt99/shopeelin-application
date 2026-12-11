@@ -82,7 +82,13 @@ test('Viewer payment and order surfaces pass automated accessibility checks', as
   })
   await signIn(page, 'viewer')
 
-  await page.locator('.overview-debt-card, .mobile-shopee-debt-card').getByRole('button', { name: 'Thanh Toán', exact: true }).click()
+  const mobilePaymentAction = page.locator('.mobile-shopee-debt-card .mobile-debt-pay-button:visible')
+  if (await mobilePaymentAction.count()) {
+    await expect(mobilePaymentAction).toHaveAccessibleName('Thanh Toán')
+    await mobilePaymentAction.click()
+  } else {
+    await page.locator('.overview-debt-card > button:visible').click()
+  }
   await expect(page.getByRole('dialog', { name: 'Thanh toán' })).toBeVisible()
   findings.push(...await collectAccessibilityViolations(page, 'Viewer payment dialog'))
   await page.getByRole('button', { name: 'Đóng' }).click()

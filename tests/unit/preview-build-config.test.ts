@@ -17,6 +17,13 @@ function jwtWithRole(role: string) {
 }
 
 describe('preview Vite build configuration', () => {
+  it('keeps Vercel detail routes on the SPA entry point', () => {
+    const vercelConfig = JSON.parse(readFileSync('vercel.json', 'utf8')) as {
+      rewrites?: Array<{ source?: string; destination?: string }>
+    }
+    expect(vercelConfig.rewrites).toContainEqual({ source: '/(.*)', destination: '/index.html' })
+  })
+
   it('uses the root Vercel path by default while allowing a separate preview-host path', () => {
     expect(resolveViteBasePath('build')).toBe('/')
     expect(resolveViteBasePath('serve')).toBe('/')

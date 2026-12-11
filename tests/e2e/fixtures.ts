@@ -163,10 +163,8 @@ export async function mockSupabase(page: Page, role: TestRole, seed: MockSeed = 
     if (url.pathname === '/auth/v1/token' && request.method() === 'POST') {
       const body = request.postDataJSON() as { email?: string; password?: string }
       const expectedEmail = role === 'admin' ? 'admin@example.test' : 'viewer@example.test'
-      const localAccountEmail = role === 'admin' ? 'tuankiet141199@gmail.com' : 'tuankiet141199+lin-test@gmail.com'
       const regularLogin = body.email === expectedEmail && body.password === 'test-password'
-      const localQuickLogin = body.email === localAccountEmail && body.password === 'Shopee-Lin-Local-Only-2026'
-      if (!regularLogin && !localQuickLogin) {
+      if (!regularLogin) {
         await route.fulfill({ status: 400, json: { code: 'invalid_credentials', msg: 'Invalid login credentials' } })
         return
       }
