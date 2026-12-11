@@ -735,13 +735,22 @@ export async function openAppNavigation(page: Page): Promise<Locator> {
   const existingDrawer = page.getByRole('dialog', { name: 'Menu ShopeeLin' })
   if (await existingDrawer.isVisible()) return existingDrawer.getByRole('navigation', { name: 'Điều hướng chính' })
   const menuTrigger = page.getByRole('button', { name: 'Mở menu điều hướng', exact: true })
+  const desktopNavigation = page.locator('.sidebar').getByRole('navigation')
+
+  // Auth may finish before the responsive shell has rendered. Wait for either
+  // navigation surface instead of choosing the desktop fallback during that gap.
+  await expect.poll(async () => (await menuTrigger.isVisible()) || (await desktopNavigation.isVisible()), {
+    message: 'Expected the mobile menu trigger or desktop navigation to render after sign-in',
+    timeout: 10000,
+  }).toBe(true)
+
   if (await menuTrigger.isVisible()) {
     await menuTrigger.click()
     const drawer = page.getByRole('dialog', { name: 'Menu ShopeeLin' })
     await expect(drawer).toBeVisible()
     return drawer.getByRole('navigation', { name: 'Điều hướng chính' })
   }
-  return page.locator('.sidebar').getByRole('navigation')
+  return desktopNavigation
 }
 
 /** Navigate by logical destination while allowing Admin and Viewer wording. */
