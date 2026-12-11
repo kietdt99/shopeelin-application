@@ -1116,23 +1116,25 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
   .orders-table, .orders-table tbody { display: block; }
   .orders-table thead { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
   .orders-table tbody { display: grid; gap: 10px; padding: 10px; }
-  .orders-table .order-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 0 12px; padding: 12px; border: 1px solid #eeecea; border-radius: 14px; background: #fff; }
+  .orders-table .order-row { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 0 14px; padding: 12px; border: 1px solid #eeecea; border-radius: 14px; background: #fff; }
   .orders-table .order-row.is-deleted { background: #f5f4f3; }
-  .orders-table td, .orders-table td:first-child, .orders-table td:last-child { display: grid; grid-template-columns: 82px minmax(0,1fr); align-items: start; gap: 8px; min-width: 0; padding: 7px 0; border: 0; }
+  .orders-table td, .orders-table td:first-child, .orders-table td:last-child { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; padding: 7px 0; border: 0; }
   .orders-table td::before { content: attr(data-label); color: #716b67; font-size: .78rem; font-weight: 750; }
-  .orders-table td.selection-cell { grid-column: 1; grid-row: 1; display: flex; align-items: center; justify-content: center; }
-  .orders-table td[data-label="Ngày"] { grid-column: 2; grid-row: 1; display: block; }
+  .orders-table td.selection-cell { position: absolute; z-index: 1; top: 12px; left: 12px; display: block; width: 18px; height: 18px; padding: 0; }
+  .orders-table td.selection-cell::before { content: none; }
+  .orders-table td[data-label="Ngày"] { grid-column: 1; grid-row: 1; display: flex; flex-direction: row; align-items: center; min-height: 22px; padding: 0 0 7px; color: #716b67; text-align: left; }
   .orders-table td[data-label="Ngày"]::before { margin-right: .35em; }
-  .orders-table td[data-label="Đơn Hàng"], .orders-table td[data-label="Hành Động"] { grid-column: 1 / -1; }
-  .orders-table td[data-label="Đơn Hàng"] { grid-template-columns: 1fr; }
-  .orders-table td[data-label="Đơn Hàng"]::before { margin-bottom: 2px; }
+  .orders-table .order-row:has(.selection-cell input) td[data-label="Ngày"] { padding-left: 30px; }
+  .orders-table td[data-label="Đơn Hàng"] { grid-column: 1 / -1; padding-top: 5px; }
+  .orders-table td[data-label="Đơn Hàng"]::before { content: none; }
   .order-item-lines { min-width: 0; max-width: none; }
-  .orders-table td.amount-cell { grid-column: 1; grid-template-columns: 1fr; }
-  .orders-table td.amount-cell::before { margin-bottom: 3px; }
-  .orders-table td[data-label="Trạng Thái"] { grid-column: 2; justify-items: start; grid-template-columns: 1fr; align-content: end; padding-bottom: 8px; }
+  .orders-table td.amount-cell { grid-column: 1; white-space: normal; }
+  .orders-table td[data-label="Kỳ"] { grid-column: 2; }
+  .orders-table td[data-label="Trạng Thái"] { grid-column: 2; grid-row: 1; justify-self: end; flex-direction: row; align-items: center; gap: 10px; padding: 0 0 7px; }
   .orders-table td.status-cell { width: auto; min-width: 0; white-space: normal; }
-  .orders-table td[data-label="Trạng Thái"]::before { margin-bottom: 3px; }
-  .orders-table td[data-label="Hành Động"] { border-top: 1px solid #eeecea; margin-top: 4px; padding-top: 8px; }
+  .orders-table td[data-label="Trạng Thái"]::before { content: none; }
+  .orders-table td[data-label="Hành Động"] { grid-column: 1 / -1; flex-direction: row; justify-content: flex-end; border-top: 1px solid #eeecea; margin-top: 4px; padding-top: 6px; }
+  .orders-table td[data-label="Hành Động"]::before { content: none; }
   .order-actions { min-width: 0; }
 }
 
@@ -1606,7 +1608,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
   .installments-page-heading > button { width: 100%; min-height: 46px; }
   .installments-summary { grid-template-columns: 46px minmax(0,1fr); gap: 11px; padding: 15px; border-radius: 17px; }
   .installments-summary-icon { width: 44px; height: 44px; }
-  .installments-summary-count { grid-column: 1 / -1; grid-template-columns: minmax(0,1fr) auto; align-items: center; padding: 10px 0 0; border-top: 1px solid #c6e2d0; border-left: 0; }
+  .installments-summary-count { grid-column: 1 / -1; display: flex; align-items: center; justify-content: flex-start; gap: 8px; padding: 10px 0 0; border-top: 1px solid #c6e2d0; border-left: 0; }
   .installments-summary-count strong { font-size: 1rem; }
   .installments-plan-grid { grid-template-columns: minmax(0,1fr); gap: 12px; }
   .installment-plan-card { gap: 12px; padding: 14px; border-radius: 18px; }
@@ -1648,6 +1650,14 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
   }
 }
 
+/* Give narrow phones more usable content width by avoiding nested side gutters. */
+@media (max-width: 600px) {
+  .app-shell,
+  .app-shell-viewer { padding-inline: 0; }
+  .main-area { padding-inline: 8px; }
+  .orders-table tbody { padding: 5px; }
+}
+
 /* Match the approved illustrated Sen Vườn treatment in desktop and mobile views. */
 .overview-debt-card { background: radial-gradient(ellipse at 88% 100%,rgba(120,209,165,.22),transparent 45%),linear-gradient(110deg,#fff 0%,#f7fcf9 58%,#e5f7ed 100%); }
 .overview-debt-card { grid-template-columns: minmax(0, 1fr); }
@@ -1661,7 +1671,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .mobile-installment-copy .overview-installment-pay-button { grid-column: auto; justify-self: stretch; width: 100%; }
 @media (max-width: 760px) {
   .mobile-shopee-debt-card { background: linear-gradient(110deg,#fff 0%,#f9fcfa 55%,#e7f7ee 100%); }
-  .cycle-payment-unpaid-row { align-items: flex-start; }
+  .cycle-payment-unpaid-row { align-items: center; }
   .cycle-payment-unpaid-row .primary-button { padding-inline: 10px; }
 }
 .app-shell-viewer .v020-debt-card--installment .v020-debt-card__icon > .sen-vuon-product-image { display: block; width: 100%; height: 100%; border-radius: 13px; }
@@ -1742,19 +1752,23 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
   .mobile-overview-heading p { max-width: 100%; padding-right: 70px; font-size: clamp(.62rem,2.9vw,.72rem); white-space: nowrap; }
   .mobile-debt-card-top { display: block; }
   .mobile-debt-card-top > small { display: block; max-width: 100%; color: #557265; font-size: .78rem; line-height: 1.35; }
-  .mobile-card-action { width: min(100%,220px); }
-  .mobile-shopee-debt-card > .mobile-debt-illustration {
-    top: 20px;
-    right: 8px;
+  .mobile-debt-hero { position: relative; }
+  .mobile-card-action { width: min(100%,168px); box-sizing: border-box; }
+  .mobile-debt-hero > .mobile-debt-illustration {
+    top: 0;
+    right: 0;
     bottom: auto;
-    width: 84%;
-    height: 74px;
+    width: 52%;
+    height: 76px;
     max-height: none;
     object-fit: contain;
-    object-position: right center;
-    opacity: .34;
+    object-position: center;
+    opacity: .62;
   }
-  .mobile-cycle-card { border-left: 1px solid #dce9e2; }
+  .mobile-debt-hero .mobile-debt-pay-button { width: 100%; min-height: 44px; margin-top: 14px; box-sizing: border-box; }
+  .mobile-debt-cycle-row { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0,1fr); margin-top: 8px; padding-top: 10px; border-top: 1px solid rgba(174,215,191,.8); }
+  .mobile-debt-cycle-row > div > span { color: var(--lotus-muted); font-size: .72rem; }
+  .mobile-debt-cycle-row h2 { margin: 3px 0; color: #183a30; font-size: .88rem; }
   .mobile-installment-card { grid-template-columns: 60px minmax(0,1fr); align-items: stretch; gap: 9px; padding: 9px; }
   .mobile-product-art { width: 60px; height: 60px; background: #fff; }
   .mobile-product-art > .sen-vuon-product-image--photo { padding: 0; object-fit: cover; }
@@ -1780,6 +1794,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
   .mobile-shopee-debt-card { padding: 10px 12px; }
   .mobile-debt-amount { margin: 7px 0 5px; font-size: clamp(1.55rem,7vw,1.9rem); }
   .mobile-card-action { min-height: 36px; margin-top: 6px; }
+  .mobile-debt-hero .mobile-debt-pay-button { min-height: 44px; }
   .mobile-cycle-card { gap: 0; padding: 8px 10px; }
   .mobile-cycle-card h2 { margin: 1px 0 0; font-size: .82rem; }
   .mobile-cycle-card p { display: none; }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ArrowDown, ArrowUp, ArrowUpDown, CalendarDays, CheckCircle2, ChevronDown, CircleX, CreditCard, Crown, Download, Eye, EyeOff, Info, LogOut, Package, Plus, QrCode, ReceiptText, RotateCcw, Search, Pencil, Trash2, Users, X, Menu, House, ChartNoAxesColumnIncreasing, Wallet, ChevronRight } from 'lucide-react'
 import { formatDate, formatVnd } from './lib/format'
 import { billingCycleLabel, billingCycleRange } from './lib/billingCycle'
-import { summarizeOrderPaymentsByCycle, type OrderPaymentAllocation } from './lib/orderCycleSummary'
+import { sumViewerUnpaidOrderBalances, summarizeOrderPaymentsByCycle, type OrderPaymentAllocation } from './lib/orderCycleSummary'
 import { orderFilterStatus, sortOrders, type OrderFilterStatus, type OrderSortDirection, type OrderSortKey } from './lib/orderSort'
 import { parseVndInput } from './lib/vnd'
 import { mapShopeeOrderOcrText } from './lib/shopeeOrderOcr'
@@ -297,6 +297,10 @@ export default function App() {
     },
     [orders, allocations, ledgerEntries],
   )
+  const viewerUnpaidOutstanding = useMemo(
+    () => sumViewerUnpaidOrderBalances(orders, allocations),
+    [orders, allocations],
+  )
   const loadData = async () => {
     if (!client) return
     const { data: sessionData } = await client.auth.getSession()
@@ -333,7 +337,8 @@ export default function App() {
       return
     }
 
-    setProfile(profileResult.data as Profile)
+    const loadedProfile = profileResult.data as Profile
+    setProfile(loadedProfile)
     const [accountResult, orderResult, paymentResult, planResult, cycleResult, installmentPaymentResult, allocationResult, ledgerResult, closingResult, paymentSettingsResult] = await dataPromise
     const loadedPaymentSettings = (paymentSettingsResult.data as PaymentSettings | null) ?? {
       singleton: true,
@@ -370,7 +375,10 @@ export default function App() {
         })]
       : []))
     setAccounts((accountResult.data ?? []) as Profile[])
-    if (!orderResult.error && orderResult.data) setOrders(orderResult.data as Order[])
+    if (!orderResult.error && orderResult.data) {
+      const loadedOrders = orderResult.data as Order[]
+      setOrders(loadedProfile.role === 'admin' ? loadedOrders : loadedOrders.filter((order) => !order.deleted_at))
+    }
     setPayments((paymentResult.data ?? []) as Payment[])
     setPlans(loadedPlans)
     if (!cycleResult.error && cycleResult.data) setCycles(cycleResult.data)
@@ -564,7 +572,7 @@ export default function App() {
       {mobileMenuOpen && <MobileNavigationDrawer profile={profile} activeTab={displayTab} isAdmin={isAdmin} onClose={closeMobileMenu} onNavigate={(nextTab) => { closeMobileMenu(); navigateToTab(nextTab) }} onSignOut={() => { setMobileMenuOpen(false); void signOut() }} />}
 
       <div className="main-area" {...(mobileMenuOpen ? { inert: '' } as unknown as React.HTMLAttributes<HTMLDivElement> : {})} aria-hidden={mobileMenuOpen || undefined}>
-        {displayTab === 'overview' && <Overview outstanding={outstanding} plans={plans} installmentQrStates={installmentQrStates} hasPaymentQr={Boolean(paymentQrUrl)} isAdmin={isAdmin} onPay={() => setShowPayCard(true)} onPayInstallment={setPayingInstallmentPlanId} onNavigate={navigateToTab} />}
+        {displayTab === 'overview' && <Overview outstanding={isAdmin ? outstanding : viewerUnpaidOutstanding} plans={plans} installmentQrStates={installmentQrStates} hasPaymentQr={Boolean(paymentQrUrl)} isAdmin={isAdmin} onPay={() => setShowPayCard(true)} onPayInstallment={setPayingInstallmentPlanId} onNavigate={navigateToTab} />}
         {displayTab === 'orders' && <OrdersPanel orders={orders} allocations={allocations} cycles={cycles} isAdmin={isAdmin} hasPaymentQr={Boolean(paymentQrUrl)} onPay={() => setShowPayCard(true)} onUpdated={async () => { await loadData() }} onCreateConfirmed={(savedOrder, cycle) => {
         setOrders((current) => current.some((item) => item.id === savedOrder.id) ? current.map((item) => item.id === savedOrder.id ? savedOrder : item) : [savedOrder, ...current])
         setCycles((current) => current.some((item) => item.id === cycle.id) ? current.map((item) => item.id === cycle.id ? { ...item, ...cycle } : item) : [cycle, ...current].sort((left, right) => right.starts_on.localeCompare(left.starts_on)))
@@ -1146,8 +1154,7 @@ function MobileOverviewPresentation({ outstanding, plans, installmentQrStates, i
   return <section className="mobile-overview-presentation">
     <header className="mobile-overview-heading"><h1>Tổng Quan Tài Chính</h1><p>Theo dõi công nợ Shopee &amp; trả góp của bạn</p><LotusWatermark /></header>
     <div className="mobile-section-heading"><h2>Công Nợ Shopee</h2><button type="button" onClick={() => onNavigate('orders')}>Xem Chi Tiết <ChevronRight size={18} /></button></div>
-    <article className="mobile-shopee-debt-card"><SenVuonDebtIllustration className="mobile-debt-illustration" /><div className="mobile-debt-card-top"><small>Số Tiền Còn Phải Thanh Toán</small></div><strong className="mobile-debt-amount">{formatVnd(outstanding)}</strong>{!isAdmin && <button type="button" className="mobile-card-action" disabled={outstanding <= 0 || !hasPaymentQr} onClick={onPay}><QrCode size={17} /> Thanh Toán</button>}</article>
-    <section className="mobile-cycle-card"><div><span>Kỳ Hiện Tại</span><h2>{cycleDisplay(currentCycle)}</h2><p>Thông tin chi tiết được giữ riêng theo từng mục.</p></div></section>
+    <article className="mobile-shopee-debt-card" aria-label="Công Nợ Shopee và Kỳ Hiện Tại"><div className="mobile-debt-hero"><SenVuonDebtIllustration className="mobile-debt-illustration" /><div className="mobile-debt-card-top"><small>Số Tiền Còn Phải Thanh Toán</small></div><strong className="mobile-debt-amount">{formatVnd(outstanding)}</strong>{!isAdmin && <button type="button" className="mobile-card-action mobile-debt-pay-button" title={!hasPaymentQr && outstanding > 0 ? 'Admin chưa thiết lập QR thanh toán.' : undefined} disabled={outstanding <= 0 || !hasPaymentQr} onClick={onPay}><QrCode size={17} aria-hidden="true" />Thanh Toán</button>}</div><div className="mobile-debt-cycle-row"><div><span>Kỳ Hiện Tại</span><h2>{cycleDisplay(currentCycle)}</h2></div></div></article>
     <div className="mobile-section-heading"><h2>Tiến Độ Trả Góp</h2><button type="button" onClick={() => onNavigate('installments')}>Xem Chi Tiết <ChevronRight size={18} /></button></div>
     {activePlans.length ? <div className="mobile-installment-cards">{activePlans.map((plan, index) => { const progress = plan.total_amount > 0 ? Math.min(100, Math.round(plan.total_paid / plan.total_amount * 100)) : 0; const qrState = installmentQrStates[plan.id] ?? { status: plan.payment_qr_image_path ? 'error' : 'missing', url: '' }; return <article className="mobile-installment-card" key={plan.id}><div className={`mobile-product-art mobile-product-art-${index % 3}`}><SenVuonProductImage productName={plan.name} /></div><div className="mobile-installment-copy"><div className="mobile-installment-title"><h3>{plan.name}</h3><span>Đang Trả Góp</span></div><p>{formatVnd(plan.total_amount)} <i>·</i> Còn Lại {formatVnd(Math.max(0, plan.total_amount - plan.total_paid))}</p><div className="mobile-installment-progress"><div className="mobile-progress-track" role="progressbar" aria-label={`Đã góp ${plan.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} aria-valuetext={`Đã góp ${formatVnd(plan.total_paid)} trên tổng ${formatVnd(plan.total_amount)}`}><span style={{ width: `${progress}%` }} /></div><strong>{progress}%</strong></div><small>Đã Trả: {formatVnd(plan.total_paid)}</small>{!isAdmin && <button className="overview-installment-pay-button" type="button" disabled={qrState.status !== 'ready'} title={qrState.status === 'missing' ? 'Admin chưa thiết lập QR cho khoản trả góp này.' : qrState.status === 'error' ? 'QR chưa tải được. Vào Trả Góp để thử tải lại.' : undefined} aria-label={`Mở QR thanh toán ${plan.name}`} onClick={() => onPayInstallment(plan.id)}><QrCode size={16} aria-hidden="true" />Thanh Toán</button>}</div></article> })}</div> : <div className="mobile-no-installments">Chưa có khoản trả góp đang theo dõi.</div>}
   </section>
@@ -1193,12 +1200,17 @@ function orderDescriptionLines(description: string) {
 }
 
 function parseLegacyOrderItemLine(line: string) {
-  const match = line.match(/^(.*?)\s+Phân loại hàng:\s*(.*?)\s+x(\d+)$/i)
-  const name = match?.[1]?.trim()
-  const variant = match?.[2]?.trim()
-  const quantity = match?.[3]
-  if (!name || !variant || !quantity) return null
-  return { name, variant, quantity }
+  const withVariant = line.match(/^(.*?)\s+Phân loại hàng:\s*(.*?)\s+x(\d+)$/i)
+  const nameWithVariant = withVariant?.[1]?.trim()
+  const variant = withVariant?.[2]?.trim()
+  const variantQuantity = withVariant?.[3]
+  if (nameWithVariant && variant && variantQuantity) return { name: nameWithVariant, variant, quantity: variantQuantity }
+
+  const withoutVariant = line.match(/^(.*?)\s+x(\d+)$/i)
+  const name = withoutVariant?.[1]?.trim()
+  const quantity = withoutVariant?.[2]
+  if (!name || !quantity) return null
+  return { name, variant: '', quantity }
 }
 
 function OrderDescriptionList({ lines }: { lines: string[] }) {
@@ -1207,7 +1219,7 @@ function OrderDescriptionList({ lines }: { lines: string[] }) {
     return item
       ? <span className="order-description-item" key={`${index}-${line}`}>
         <strong>{item.name}</strong>
-        <span className="order-item-snapshot-meta"><span>Loại: {item.variant}</span><span>SL: {item.quantity}</span></span>
+        <span className="order-item-snapshot-meta">{item.variant && <span>Loại: {item.variant}</span>}<span>SL: {item.quantity}</span></span>
       </span>
       : <span key={`${index}-${line}`}>{line}</span>
   })}</div>
@@ -2157,7 +2169,7 @@ function InstallmentsPanel({ plans, installmentQrStates, installmentQrNotes, isA
 
   return <section className={`content-stack installments-page${isAdmin ? ' installments-page-admin' : ' installments-page-viewer'}`}>
     <div className="page-heading installments-page-heading">
-      <div><h2>{isAdmin ? 'Quản Lý Trả Góp' : 'Trả Góp'}</h2><p className="installments-page-intro">{isAdmin ? 'Theo dõi tiến độ và ghi nhận từng lần góp.' : 'Theo dõi số còn lại, lịch sử và mã QR theo từng khoản.'}</p></div>
+      <div><h2>{isAdmin ? 'Quản Lý Trả Góp' : 'Trả Góp'}</h2><p className="installments-page-intro">{isAdmin ? 'Theo dõi tiến độ và ghi nhận từng lần góp.' : 'Theo dõi số dư, lịch sử góp và QR từng khoản.'}</p></div>
       {isAdmin && <button className="primary-button compact" type="button" onClick={() => { setFormError(''); setShowCreate(true) }}><Plus size={18} aria-hidden="true" />Tạo Khoản Trả Góp</button>}
     </div>
     <section className="installments-summary" aria-label="Tóm Tắt Các Khoản Trả Góp">

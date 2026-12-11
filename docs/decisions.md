@@ -74,7 +74,7 @@ Use a vertical left navigation sidebar on desktop and a compact horizontal navig
 
 ## 2026-11-22 — No hard deletion and retained close history
 
-Application records are never hard-deleted. Admin can soft-delete an unpaid order only when it has no payment allocations; the row remains visible as “Đã Xóa”, is excluded from debt totals, and can be restored while its cycle is open. Orders with any allocation, including paid orders, use the cancellation/refund flow. Reopening a billing cycle marks its closing snapshot as reopened and retains it; a later close creates a new snapshot version. App database roles must not have direct DELETE access to business tables.
+Application records are never hard-deleted. Admin can soft-delete an unpaid order only when it has no payment allocations; the row remains visible to Admin as “Đã Xóa”, is excluded from debt totals, and can be restored while its cycle is open. Viewer cannot read or see soft-deleted orders. Orders with any allocation, including paid orders, use the cancellation/refund flow. Reopening a billing cycle marks its closing snapshot as reopened and retains it; a later close creates a new snapshot version. App database roles must not have direct DELETE access to business tables.
 
 The restore confirmation dialog shows the order description in a compact preview, explains that the restored order returns to **Chưa Thanh Toán**, and uses an X close control. Its actions remain easy to tap on mobile.
 
@@ -149,7 +149,7 @@ Render cycle filter options in a single-column scroll list. Put the checkbox at 
 
 ## 2026-11-22 — Admin deleted-order filter
 
-Always show the **Đã Xóa** status choice in the Admin order filter, including when there are currently no deleted orders. Viewer remains read-only and does not get this Admin-only filter choice unless retained deleted history is present in their order list.
+Always show the **Đã Xóa** status choice in the Admin order filter, including when there are currently no deleted orders. Viewer never receives soft-deleted orders from the database and does not have a deleted-order status filter.
 
 ## 2026-11-22 — Shopee completion and cancellation
 
@@ -310,3 +310,9 @@ On successful sign-out from a role-specific Orders or Installments route, reset 
 ## 2026-12-10 — Compact product metadata in Orders
 
 Show product name first, then concise `Loại: …` and `SL: …` metadata for structured item snapshots and for legacy descriptions only when the product name, `Phân loại hàng`, variant, and trailing quantity can be parsed unambiguously. Keep ambiguous legacy text intact; do not guess product boundaries or discard original details.
+
+## 2026-12-11 — Viewer Overview debt amount across all cycles
+
+The mobile Viewer Overview debt amount represents the sum of remaining balances on every order whose status is **Chưa Thanh Toán**, across all billing cycles. For each order, remaining balance is amount less recorded allocations, clamped at zero. Exclude paid, cancelled, and soft-deleted orders. Do not offset this display metric by the global opening-credit or another signed ledger entry. The “Kỳ Hiện Tại” label/date below the amount is informational only and does not filter the total.
+
+On mobile, combine debt and current-cycle information into one card. Place the full-width **Thanh Toán** action below the amount and show the latest cycle label/date in a read-only subsection. Preserve stored payments, allocations, and ledger entries.

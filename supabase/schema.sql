@@ -1513,7 +1513,7 @@ grant execute on function public.update_my_display_name(text) to authenticated;
 
 create policy "read cycles" on public.billing_cycles for select to authenticated using (true);
 create policy "admin inserts cycles" on public.billing_cycles for insert to authenticated with check (public.is_admin());
-create policy "read orders" on public.orders for select to authenticated using (true);
+create policy "read orders" on public.orders for select to authenticated using (public.is_admin() or deleted_at is null);
 create policy "admin inserts orders" on public.orders for insert to authenticated with check (public.is_admin() and deleted_at is null and deleted_by is null);
 create policy "read payments" on public.payments for select to authenticated using (true);
 create policy "read allocations" on public.payment_allocations for select to authenticated using (true);

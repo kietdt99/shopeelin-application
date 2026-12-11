@@ -25,6 +25,7 @@ $reportEmailMigrationSource = Join-Path $projectRoot 'supabase\migrations\202612
 $reportSnapshotMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261206130000_report_email_snapshot_and_retention.sql'
 $reportSnapshotAdminMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261206140000_report_email_admin_snapshot_and_stable_plan_order.sql'
 $profileSelectGrantMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261210180000_profiles_select_grant.sql'
+$viewerOrderVisibilityMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261211183000_hide_deleted_orders_from_viewer.sql'
 $reportEmailFunctionSource = Join-Path $projectRoot 'supabase\functions\send-report\index.ts'
 $reportEmailRendererSource = Join-Path $projectRoot 'supabase\functions\send-report\report-email-content.ts'
 $reportSnapshotSource = Join-Path $projectRoot 'supabase\functions\send-report\report-snapshot.ts'
@@ -125,6 +126,7 @@ Copy-Item -LiteralPath $reportEmailMigrationSource -Destination (Join-Path $migr
 Copy-Item -LiteralPath $reportSnapshotMigrationSource -Destination (Join-Path $migrationDir '20261206130000_report_email_snapshot_and_retention.sql') -Force
 Copy-Item -LiteralPath $reportSnapshotAdminMigrationSource -Destination (Join-Path $migrationDir '20261206140000_report_email_admin_snapshot_and_stable_plan_order.sql') -Force
 Copy-Item -LiteralPath $profileSelectGrantMigrationSource -Destination (Join-Path $migrationDir '20261210180000_profiles_select_grant.sql') -Force
+Copy-Item -LiteralPath $viewerOrderVisibilityMigrationSource -Destination (Join-Path $migrationDir '20261211183000_hide_deleted_orders_from_viewer.sql') -Force
 $localFunctionDir = Join-Path $localSupabase 'functions\send-report'
 New-Item -ItemType Directory -Force -Path $localFunctionDir | Out-Null
 Copy-Item -LiteralPath $reportEmailFunctionSource -Destination (Join-Path $localFunctionDir 'index.ts') -Force
