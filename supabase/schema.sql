@@ -1533,11 +1533,17 @@ create policy "profile avatar owner uploads" on storage.objects for insert to au
     and (storage.foldername(name))[1] = auth.uid()::text
     and name ~ ('^' || auth.uid()::text || '/[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp)$'));
 
-revoke insert, update, delete, truncate on table public.profiles, public.payment_settings, public.billing_cycles, public.orders,
+revoke all privileges on table public.profiles, public.payment_settings, public.billing_cycles, public.orders,
   public.payments, public.payment_allocations, public.installment_plans, public.installment_payments,
   public.ledger_entries, public.cycle_closings, public.report_email_send_requests from public, anon, authenticated;
+revoke all privileges on table public.installment_summary from public, anon, authenticated;
 revoke all privileges on table public.profiles from public, anon;
 grant select on table public.profiles to authenticated;
+grant select on table public.payment_settings to authenticated;
+grant select on table public.billing_cycles, public.orders, public.payments, public.payment_allocations,
+  public.installment_plans, public.installment_payments, public.ledger_entries, public.cycle_closings
+  to authenticated;
+grant select on table public.installment_summary to authenticated;
 grant select on table public.report_email_send_requests to authenticated;
 grant select, insert, update, delete on table public.report_email_send_requests to service_role;
 revoke all on function public.get_report_email_snapshot() from public, anon, authenticated;
@@ -1574,8 +1580,6 @@ revoke insert (label, starts_on, ends_on) on table public.billing_cycles
   from public, anon, authenticated;
 revoke insert (placed_at, description, amount, billing_cycle_id, notes, shopee_order_url, item_snapshot, request_idempotency_key, create_request_payload)
   on table public.orders from public, anon, authenticated;
-revoke all on table public.payment_settings from public, anon, authenticated;
-grant select on table public.payment_settings to authenticated;
 grant insert (name, total_amount) on table public.installment_plans to authenticated;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
