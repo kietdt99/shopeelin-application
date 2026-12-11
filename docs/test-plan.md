@@ -556,3 +556,8 @@ These Playwright cases intercept Supabase Auth, PostgREST, RPC, and Storage. The
 - QA branch `test/staging-hotfix-suite-maintenance` at HEAD `027af1639497d328c65f5408291fe0fb97a5a71e` passed `pnpm test:unit`: **72/72** after final test credential hygiene. Feature branch `hotfix/v0.2.1-orders-ui` at HEAD `70fbf17a5b6954afd4861f017f04d4be218f3b1d` plus unchanged source diff hash `07558fa5b7a86073b323e253ac762bbb4361103ee4f8d7f6d696f6d910f40295` passed `pnpm build` (1,694 modules).
 - Built HTML references `/assets/` and not `/shopee-lin/assets/`; `vercel.json` contains `/(.*) -> /index.html`. This confirms candidate artifact/config only; hosted Vercel route and post-deploy Production smoke remain open. The existing minified chunk >500 kB warning remains.
 - `git diff --check` passes in both worktrees. No remote CI, Preview, Production, or hosted data change was run.
+
+### 2026-12-11 — Local commit freeze after verification
+
+- The exact feature source snapshot tested above is committed locally as `c66618d220ad242ebf0824c75eb0efbda2f2534f`; the exact E2E and Playwright config diffs are committed locally as `fb3414ba21fadd51f13c30eb682d96d9cf2d23f5`. Commit operations did not change tested file contents. Both worktrees are clean, but commits have not been pushed, so exact-head GitHub checks remain outstanding.
+- No Preview/Production deployment or hosted Supabase change occurred. Staging verification, customer review of this committed Local candidate, live hosting smoke, and physical-device gates remain separate.
