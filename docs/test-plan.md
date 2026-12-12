@@ -1,5 +1,12 @@
 # Manual test plan — release QA history
 
+## Production v2.0.0 schema compatibility incident — 2026-12-12
+
+- A read-only Production database query confirmed that order data is still present: 64 rows total, including 4 rows in cycle `12.2026`; authenticated still has SELECT on `orders` and `billing_cycles`. No application or financial rows were changed.
+- The deployed client requested `orders.item_snapshot`, but that column is absent from Production. `loadData` ignored that individual PostgREST error, so the Orders UI rendered an empty list. The required additive migration is `20261203173221_add_order_item_snapshot.sql`; it is not recorded as applied in Production. The New Report preview RPC and its send-log table are also absent because their migrations are pending; do not treat that issue as fixed by the Orders compatibility hotfix.
+- Regression `orders-schema-compat.spec.ts` reproduces the exact missing-column response. It failed before the fallback and passed after the client retried with legacy columns. Updated the sidebar version expectation for patch version `2.0.1`.
+- The first full-suite attempt was stopped after it found that stale `v2.0.0` version assertion. A fresh full suite on the final immutable hotfix snapshot is still required; no pass is claimed yet.
+
 ## PR impact selection
 
 - `tests/e2e-impact-map.json` is the owner-maintained catalog. Each Playwright spec is assigned one or more categories; all logical test cases in that spec inherit those categories. When adding or changing a spec, update its entry. When a PR changes source files, update the matching `changes` path rule/categories in the same PR.
