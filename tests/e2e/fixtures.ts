@@ -163,10 +163,8 @@ export async function mockSupabase(page: Page, role: TestRole, seed: MockSeed = 
     if (url.pathname === '/auth/v1/token' && request.method() === 'POST') {
       const body = request.postDataJSON() as { email?: string; password?: string }
       const expectedEmail = role === 'admin' ? 'admin@example.test' : 'viewer@example.test'
-      const localAccountEmail = role === 'admin' ? 'tuankiet141199@gmail.com' : 'tuankiet141199+lin-test@gmail.com'
       const regularLogin = body.email === expectedEmail && body.password === 'test-password'
-      const localQuickLogin = body.email === localAccountEmail && body.password === 'Shopee-Lin-Local-Only-2026'
-      if (!regularLogin && !localQuickLogin) {
+      if (!regularLogin) {
         await route.fulfill({ status: 400, json: { code: 'invalid_credentials', msg: 'Invalid login credentials' } })
         return
       }
@@ -737,13 +735,22 @@ export async function openAppNavigation(page: Page): Promise<Locator> {
   const existingDrawer = page.getByRole('dialog', { name: 'Menu ShopeeLin' })
   if (await existingDrawer.isVisible()) return existingDrawer.getByRole('navigation', { name: 'Điều hướng chính' })
   const menuTrigger = page.getByRole('button', { name: 'Mở menu điều hướng', exact: true })
+  const desktopNavigation = page.locator('.sidebar').getByRole('navigation')
+
+  // Auth may finish before the responsive shell has rendered. Wait for either
+  // navigation surface instead of choosing the desktop fallback during that gap.
+  await expect.poll(async () => (await menuTrigger.isVisible()) || (await desktopNavigation.isVisible()), {
+    message: 'Expected the mobile menu trigger or desktop navigation to render after sign-in',
+    timeout: 10000,
+  }).toBe(true)
+
   if (await menuTrigger.isVisible()) {
     await menuTrigger.click()
     const drawer = page.getByRole('dialog', { name: 'Menu ShopeeLin' })
     await expect(drawer).toBeVisible()
     return drawer.getByRole('navigation', { name: 'Điều hướng chính' })
   }
-  return page.locator('.sidebar').getByRole('navigation')
+  return desktopNavigation
 }
 
 /** Navigate by logical destination while allowing Admin and Viewer wording. */
@@ -778,6 +785,15 @@ export async function openProfile(page: Page) {
   const dialog = page.getByRole('dialog', { name: 'Hồ Sơ' })
   await expect(dialog).toBeVisible()
   return dialog
+}
+
+export async function openLocalAccountPicker(page: Page) {
+  const heading = page.getByRole('heading', { name: 'Chọn Tài Khoản' })
+  if (await heading.isVisible().catch(() => false)) return
+  const brandTrigger = page.getByTestId('login-brand-trigger')
+  await expect(brandTrigger).toBeVisible()
+  for (let tap = 0; tap < 5; tap += 1) await brandTrigger.click()
+  await expect(heading).toBeVisible()
 }
 
 export async function signIn(page: Page, role: TestRole) {

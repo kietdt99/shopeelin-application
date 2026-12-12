@@ -61,7 +61,7 @@ for (const role of ['admin', 'viewer'] as const) {
     await expect(unpaidTotal).toContainText('750')
     await page.getByRole('button', { name: 'Áp Dụng Bộ Lọc' }).click()
 
-    await expect(summary).toContainText('2 kỳ đã chọn')
+    await expect(summary).toContainText('2 Kỳ Đã Chọn')
     await expect(paidTotal).toContainText('850')
     await expect(unpaidTotal).toContainText('2.650')
 
@@ -79,7 +79,7 @@ for (const role of ['admin', 'viewer'] as const) {
     await expect(unpaidTotal).toContainText('1.900')
     await page.getByRole('button', { name: 'Áp Dụng Bộ Lọc' }).click()
 
-    await expect(summary).toContainText('Tất cả kỳ')
+    await expect(summary).toContainText('Tất Cả Kỳ')
     await expect(paidTotal).toContainText('1.150')
     await expect(unpaidTotal).toContainText('3.150')
   })

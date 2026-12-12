@@ -14,7 +14,25 @@ Supabase GitHub integrations are disconnected. Git branches do not automatically
 
 GitHub Pages is a legacy fallback. Its workflow is manual-only and can deploy only from `release/production`; candidate branches must never publish to Pages.
 
+## Targeted Staging gate
+
+Staging is for evidence that depends on hosted infrastructure or configuration. It is not a second full Local/CI test pass. Local development and the required CI suite remain responsible for application behavior, business rules, responsive layouts, accessibility, and regression coverage. Do not repeat those checks on Staging unless the change affects how the hosted environment runs them or CI leaves a specific risk unresolved.
+
+Run only the Staging checks relevant to the release diff:
+
+| Change or release condition | Staging evidence |
+|---|---|
+| Every release candidate | Confirm the exact candidate commit is deployed; app boot, static assets, SPA fallback/direct routes, and one representative sign-in work on the hosted Preview. |
+| Auth, roles, RLS, or session routing changed | Sign in as each affected role; verify allowed routes/actions and at least one denied cross-role or cross-user access path. |
+| Database schema or migration changed | Verify the intended migration is applied to the correct Staging project; check affected data and authorization invariants. A Local migration test does not prove the hosted migration ran. |
+| OAuth, email/send, Edge Functions, Cron, Storage, or another external integration changed | Exercise only the affected integration with Staging credentials/configuration and verify its observable result. |
+| No hosted behavior/configuration changed | Do not rerun the full product flow on Staging. Record the gate as not applicable with the reason. |
+
+Before testing, map each changed area to one row above. Save the commit SHA, Preview URL, checks actually run, results, and any not-applicable reason in release evidence. If a check fails, investigate that hosted boundary; do not respond by rerunning unrelated screens or weakening Local/CI coverage. Never use Production credentials or data to fill a Staging gap.
+
 ## Branch and release flow
+
+For the current v0.2.1 candidate, use the customer-approved Local-first gate: keep the candidate in its isolated local worktree, let the customer manually review Local against Docker Supabase, and do not push the candidate to GitHub while that review is pending. Any code/UI edits after acceptance reopen Local review for the updated candidate. After explicit Local acceptance, publish the branch to obtain its Vercel Preview against Supabase Staging and continue the hosted checks below. This sequencing keeps an unreviewed candidate out of Staging without changing the established branch promotion policy.
 
 1. Develop on one personal `feature/...` branch. Test-only changes use `test/...`.
 2. Open a pull request into `main`. The required `build-and-e2e` check runs the full E2E suite for this PR. Merge only after it passes.

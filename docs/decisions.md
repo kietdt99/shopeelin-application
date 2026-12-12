@@ -74,7 +74,7 @@ Use a vertical left navigation sidebar on desktop and a compact horizontal navig
 
 ## 2026-11-22 — No hard deletion and retained close history
 
-Application records are never hard-deleted. Admin can soft-delete an unpaid order only when it has no payment allocations; the row remains visible as “Đã Xóa”, is excluded from debt totals, and can be restored while its cycle is open. Orders with any allocation, including paid orders, use the cancellation/refund flow. Reopening a billing cycle marks its closing snapshot as reopened and retains it; a later close creates a new snapshot version. App database roles must not have direct DELETE access to business tables.
+Application records are never hard-deleted. Admin can soft-delete an unpaid order only when it has no payment allocations; the row remains visible to Admin as “Đã Xóa”, is excluded from debt totals, and can be restored while its cycle is open. Viewer cannot read or see soft-deleted orders. Orders with any allocation, including paid orders, use the cancellation/refund flow. Reopening a billing cycle marks its closing snapshot as reopened and retains it; a later close creates a new snapshot version. App database roles must not have direct DELETE access to business tables.
 
 The restore confirmation dialog shows the order description in a compact preview, explains that the restored order returns to **Chưa Thanh Toán**, and uses an X close control. Its actions remain easy to tap on mobile.
 
@@ -149,7 +149,7 @@ Render cycle filter options in a single-column scroll list. Put the checkbox at 
 
 ## 2026-11-22 — Admin deleted-order filter
 
-Always show the **Đã Xóa** status choice in the Admin order filter, including when there are currently no deleted orders. Viewer remains read-only and does not get this Admin-only filter choice unless retained deleted history is present in their order list.
+Always show the **Đã Xóa** status choice in the Admin order filter, including when there are currently no deleted orders. Viewer never receives soft-deleted orders from the database and does not have a deleted-order status filter.
 
 ## 2026-11-22 — Shopee completion and cancellation
 
@@ -254,3 +254,65 @@ The customer confirmed that v0.3.0 will focus on a mobile application. Keep nati
 This supersedes the 2026-11-21 branch decision for future releases. Feature and test branches merge into `main` by pull request. Every personal-branch-to-`main` pull request must pass the full `build-and-e2e` suite. Create `release/vX.Y.Z` from the accepted `main` tree when the version is ready; do not run E2E again just because the same tree has a new branch name. Promote that unchanged candidate to the protected `release/production` branch by pull request, without rerunning full E2E. If application code needs to change, return it through a personal branch and a full-E2E-checked PR to `main` before cutting the candidate again.
 
 Vercel Production tracks only `release/production`; all other Git branches use Vercel Preview and Supabase Staging. Production promotion requires the candidate review and explicit customer authorization. Supabase migrations are applied separately because neither Supabase project has a GitHub integration. GitHub Pages is retained only as a manually triggered fallback from `release/production`, not as an automatic candidate or production deploy target.
+
+## 2026-12-08 — Local-first review and hidden test login
+
+Keep Local, Staging, and Production as separate environments. The customer tests the Local candidate first; do not deploy or configure this candidate on Staging until the customer confirms Local is stable. The ordinary email/password form remains the initial login screen. Five activations of the ShopeeLin logo reveal test-account choices. Local choices authenticate only against loopback Supabase. Staging choices use real Supabase Staging Auth accounts through `POST /api/staging-login`; the function is Preview-only, maps only fixed Admin/Viewer roles, verifies the resulting profile role, and never returns account credentials. This shortcut is only a discovery/UI convenience, not authorization; Supabase Auth and RLS remain authoritative. Keep Vercel Preview Deployment Protection enabled. Never enable the shortcut in Production.
+
+## 2026-12-08 — Simplify Viewer QR dialog and desktop account actions
+
+The Viewer installment QR dialog should prioritize the QR image. Do not duplicate the remaining balance, fixed QR amount, or transfer note in separate rows, and remove instructional paragraphs under the image/actions. Keep essential warning/error feedback and the post-transfer confirmation note. Label the actions **DOWNLOAD QR** and **SHARE QR**. Clicking the backdrop closes the QR dialog; clicking inside does not. Do not draw the dialog container's focus outline; retain a visible keyboard-focus indicator on the close control. On desktop, show Viewer profile-edit and sign-out actions persistently in the sidebar; retain the compact mobile account control.
+
+## 2026-12-08 — Viewer debt overview and payment access
+
+Make **Công Nợ Shopee** a section heading with **Xem Tất Cả** routing to Orders. Keep the Shopee payment QR action directly available from the Viewer Orders unpaid-total card, so the Viewer does not need to return to Overview. Include **Kỳ Hiện Tại** inside the desktop debt card. Remove the redundant orange “S” icon and align debt details to the left. Short UI labels use Title Case; descriptive sentences use ordinary sentence capitalization.
+
+On Viewer desktop Overview, render each installment product as a full-width row with a large square image area; retain compact square thumbnails on mobile. The installment QR action sits inline with the product status in the existing heading row so it does not add a separate row or increase card height. Keep the payment label visible on wide desktop and collapse it to an icon with an accessible name at narrower desktop widths. The Viewer Shopee payment action is also directly available on Overview and Orders.
+
+## 2026-12-08 — Direct payment actions on Viewer Overview
+
+Supersedes the previous restriction that only Orders expose payment actions. Add a **Thanh Toán** action to the Viewer Shopee debt card and each outstanding installment product card in Overview, using the QR associated with that debt type or installment plan. Keep the existing Orders unpaid-total action. Disable each action when the corresponding amount is zero or its QR is unavailable. Rename Overview section links from **Xem Tất Cả** to **Xem Chi Tiết**. In the desktop Viewer sidebar, put the profile avatar and display name/role in a two-column row; left-align the role with the name and keep it clear of the avatar.
+
+## 2026-12-08 — Viewer account card under the brand
+
+Supersedes the Viewer desktop profile-at-footer layout. Place a shared Admin/Viewer account card directly below the ShopeeLin logo in the sidebar. Keep the avatar on the left; show the display name and role badge with a crown for Admin or eye for Viewer; put a full-width **Đăng Xuất** button below. Remove the separate **Hồ Sơ** button and open the profile editor when the avatar is clicked. Do not show a greeting. Keep the compact mobile header and its avatar-to-profile action. Default Admin and Tester Quèn portraits are male chibi illustrations; Bé Lin's default portrait is the female chibi illustration.
+
+## 2026-12-09 — Shared navigation tab states
+
+Use one shared tab-state palette for Admin and Viewer: neutral inactive tabs, a subtle mint hover state, mint active fill with forest text and a green leading marker, and a separate visible keyboard focus outline. Active hover must remain visually consistent with active, and disabled tabs must not receive hover treatment. Do not use the orange active treatment for one role while the other role uses green.
+
+## 2026-12-09 — Local installment image examples
+
+In Local development only, show the supplied S25 Ultra, MacBook Pro, and VinFast Feliz product image URLs for matching installment names. Keep the examples out of Staging/Production and outside the financial schema; show the generic illustration if a remote image cannot load. The current Local MacBook plan is named **Macbook Pro 2027**, so match the family name instead of changing its financial record to fit the supplied 2026 product link.
+
+## 2026-12-09 — Compact installment QR dialog
+
+Keep the Viewer installment QR dialog compact at desktop widths and align its post-transfer note and action row to the QR image column. On narrow screens, that column shrinks to available dialog width; preserve button touch targets and wrapping.
+
+## 2026-12-09 — Avoid repeating transfer note on Viewer installment cards
+
+Do not display the read-only transfer note in Viewer installment cards. The associated QR image already contains it; keep QR data access and note extraction available to Admin in the QR settings preview.
+
+## 2026-12-09 — Simplify Orders heading and totals context
+
+Use **Quản Lý Đơn Hàng** as the Orders page's main heading without a separate **Quản Lý** eyebrow. Keep only the concise applied-cycle value above the paid/unpaid totals (for example, **2 Kỳ Đã Chọn**); remove the generic “Tổng theo kỳ áp dụng” label and the explanation that the totals are independent of search/status filters. The figures still follow the applied cycle filter and exclude deleted/cancelled orders as defined above.
+
+## 2026-12-09 — Title Case for overview and installment labels
+
+Render the Overview heading as **Tổng Quan Tài Chính**. On the Viewer Trả Góp page, use **Trả Góp** as the main title without the **Khoản Riêng** eyebrow. Short headings, labels, statuses, and counters use Title Case (for example, **Đang Trả Góp**, **Tiến Độ Góp**, and **Lịch Sử Góp**); descriptive sentences remain in sentence case.
+
+## 2026-12-09 — Role-specific Orders and Installments routes
+
+The customer clarified that Viewer should not use Admin's `-management` routes and proposed explicit role paths. Use `/orders/viewer` and `/installments/viewer` for Viewer, and `/orders/admin` and `/installments/admin` for Admin. Admin-only pages retain `/report`, `/accounts-management`, and `/payments-management`. After role resolution, normalize mismatched role paths and previous `*-management` detail URLs to the signed-in role's canonical path, preserving unrelated query/hash state. Paths select navigation only and never grant permissions; server-side authorization and Supabase RLS remain authoritative.
+
+On successful sign-out from a role-specific Orders or Installments route, reset the logical tab and browser path to Overview (`/`). This prevents the next session from inheriting the prior user's selected tab; preserve direct-link destinations when a user signs in before any prior session.
+
+## 2026-12-10 — Compact product metadata in Orders
+
+Show product name first, then concise `Loại: …` and `SL: …` metadata for structured item snapshots and for legacy descriptions only when the product name, `Phân loại hàng`, variant, and trailing quantity can be parsed unambiguously. Keep ambiguous legacy text intact; do not guess product boundaries or discard original details.
+
+## 2026-12-11 — Viewer Overview debt amount across all cycles
+
+The mobile Viewer Overview debt amount represents the sum of remaining balances on every order whose status is **Chưa Thanh Toán**, across all billing cycles. For each order, remaining balance is amount less recorded allocations, clamped at zero. Exclude paid, cancelled, and soft-deleted orders. Do not offset this display metric by the global opening-credit or another signed ledger entry. The “Kỳ Hiện Tại” label/date below the amount is informational only and does not filter the total.
+
+On mobile, combine debt and current-cycle information into one card. Place the full-width **Thanh Toán** action below the amount and show the latest cycle label/date in a read-only subsection. Preserve stored payments, allocations, and ledger entries.

@@ -64,7 +64,7 @@ test('OCR failure leaves an editable draft and requires delivery confirmation an
     contentType: 'text/javascript',
     body: `export const OEM={LSTM_ONLY:1}; export async function createWorker(){throw new Error('Mock local OCR worker initialization failure')}`,
   }))
-  const mock = await mockSupabase(page, 'admin', { cycles: [mayCycle] })
+  const mock = await mockSupabase(page, 'admin', { cycles: [mayCycle], installmentSummary: [] })
   const createRequests: Array<Record<string, any>> = []
   await page.route('**/rest/v1/rpc/create_order_with_snapshot', async (route) => {
     const payload = route.request().postDataJSON() as Record<string, any>
@@ -148,7 +148,7 @@ test('OCR failure leaves an editable draft and requires delivery confirmation an
 test('real local OCR worker fills an editable draft from a synthetic image without saving', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chrome-desktop', 'Run the real local OCR engine once in desktop Chrome; other projects cover the surrounding form and responsive behavior.')
   test.setTimeout(45_000)
-  const mock = await mockSupabase(page, 'admin', { cycles: [mayCycle] })
+  const mock = await mockSupabase(page, 'admin', { cycles: [mayCycle], installmentSummary: [] })
   const externalRequests: string[] = []
   page.on('request', (request) => {
     const url = new URL(request.url())
@@ -213,7 +213,7 @@ test('real local OCR worker fills an editable draft from a synthetic image witho
 test('replacing a successful OCR image clears untouched suggestions and keeps Admin edits after unreadable OCR', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chrome-desktop', 'Run the two-image local OCR lifecycle once in desktop Chrome; other projects cover the surrounding form and responsive behavior.')
   test.setTimeout(75_000)
-  const mock = await mockSupabase(page, 'admin', { cycles: [mayCycle] })
+  const mock = await mockSupabase(page, 'admin', { cycles: [mayCycle], installmentSummary: [] })
   const externalRequests: string[] = []
   page.on('request', (request) => {
     const url = new URL(request.url())
@@ -378,6 +378,8 @@ test('snapshot-backed order description is read-only while legacy description re
   await navigateToAppTab(page, 'orders')
 
   const snapshotRow = page.locator('.order-row').filter({ hasText: 'Saved snapshot product' })
+  await expect(snapshotRow.getByText('Loại: Blue, M')).toBeVisible()
+  await expect(snapshotRow.getByText('SL: 2', { exact: true })).toBeVisible()
   await snapshotRow.getByRole('button', { name: 'Sửa Đơn' }).click()
   let dialog = page.getByRole('dialog', { name: 'Sửa Đơn Hàng' })
   await expect(dialog.getByLabel('Mô Tả Đơn Hàng')).toHaveAttribute('readonly', '')
