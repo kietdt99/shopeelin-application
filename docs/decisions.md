@@ -311,9 +311,9 @@ On successful sign-out from a role-specific Orders or Installments route, reset 
 
 Show product name first, then concise `Loại: …` and `SL: …` metadata for structured item snapshots and for legacy descriptions only when the product name, `Phân loại hàng`, variant, and trailing quantity can be parsed unambiguously. Keep ambiguous legacy text intact; do not guess product boundaries or discard original details.
 
-## 2026-12-11 — Viewer Overview debt amount across all cycles
+## 2026-12-12 — Overview Shopee debt across all cycles and roles
 
-The mobile Viewer Overview debt amount represents the sum of remaining balances on every order whose status is **Chưa Thanh Toán**, across all billing cycles. For each order, remaining balance is amount less recorded allocations, clamped at zero. Exclude paid, cancelled, and soft-deleted orders. Do not offset this display metric by the global opening-credit or another signed ledger entry. The “Kỳ Hiện Tại” label/date below the amount is informational only and does not filter the total.
+The Overview Shopee debt amount represents the sum of remaining balances on every order whose status is **Chưa Thanh Toán**, across all billing cycles, for both Admin and Viewer and on mobile and desktop. For each order, remaining balance is amount less recorded allocations, clamped at zero. Exclude paid, cancelled, and soft-deleted orders. Do not offset this display metric by the global opening-credit or another signed ledger entry. The “Kỳ Hiện Tại” label/date is informational only and does not filter the total. This supersedes the 2026-12-11 Viewer-only scope.
 
 On mobile, combine debt and current-cycle information into one card. Place the full-width **Thanh Toán** action below the amount and show the latest cycle label/date in a read-only subsection. Preserve stored payments, allocations, and ledger entries.
 

@@ -22,6 +22,7 @@ The supplied Excel workbook is historical data for a one-time migration only. Af
 ## Core rules
 
 - A billing cycle normally runs from the 21st of one month to the 20th of the next month.
+- The Overview Shopee debt amount is the sum of remaining balances for all unpaid, non-deleted orders across every billing cycle, for both Admin and Viewer and on mobile and desktop. For each order, subtract its recorded allocations and clamp the remainder at zero. Exclude paid, cancelled, and soft-deleted orders. Do not offset this display metric by a global opening credit or another ledger entry. The current-cycle label is informational and does not filter the total.
 - Orders and settlement payments are separate records.
 - One payment can settle many orders. Admin selects orders after money has arrived; the app calculates the exact total outstanding and asks for confirmation in a ShopeeLin dialog. Confirming fully settles every selected order. Underpayment is rejected in the app and the database RPC.
 - An order status is unpaid, paid, cancelled/refunded, or soft-deleted. There is no **Trả Một Phần** status or filter. Historical orders with a remaining balance stay unpaid and show the remaining amount.

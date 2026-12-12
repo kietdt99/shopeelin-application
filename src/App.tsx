@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ArrowDown, ArrowUp, ArrowUpDown, CalendarDays, CheckCircle2, ChevronDown, CircleX, CreditCard, Crown, Download, Eye, EyeOff, Info, LogOut, Package, Plus, QrCode, ReceiptText, RotateCcw, Search, Pencil, Trash2, Users, X, Menu, House, ChartNoAxesColumnIncreasing, Wallet, ChevronRight } from 'lucide-react'
 import { formatDate, formatVnd } from './lib/format'
 import { billingCycleLabel, billingCycleRange } from './lib/billingCycle'
-import { sumViewerUnpaidOrderBalances, summarizeOrderPaymentsByCycle, type OrderPaymentAllocation } from './lib/orderCycleSummary'
+import { sumUnpaidOrderBalances, summarizeOrderPaymentsByCycle, type OrderPaymentAllocation } from './lib/orderCycleSummary'
 import { orderFilterStatus, sortOrders, type OrderFilterStatus, type OrderSortDirection, type OrderSortKey } from './lib/orderSort'
 import { parseVndInput } from './lib/vnd'
 import { mapShopeeOrderOcrText } from './lib/shopeeOrderOcr'
@@ -287,18 +287,8 @@ export default function App() {
     return () => window.removeEventListener('popstate', handlePopState)
   }, [isAdmin, loading, profile])
 
-  const outstanding = useMemo(
-    () => {
-      const activeOrders = orders.filter((order) => order.status !== 'cancelled' && !order.deleted_at)
-      // A cancelled order no longer contributes its purchase amount, but retained payment allocations remain credits.
-      const nonDeletedOrderIds = new Set(orders.filter((order) => !order.deleted_at).map((order) => order.id))
-      const retainedAllocations = allocations.filter((allocation) => nonDeletedOrderIds.has(allocation.order_id))
-      return Math.max(0, activeOrders.reduce((total, order) => total + order.amount, 0) - retainedAllocations.reduce((total, allocation) => total + allocation.amount, 0) + ledgerEntries.reduce((total, entry) => total + entry.amount, 0))
-    },
-    [orders, allocations, ledgerEntries],
-  )
-  const viewerUnpaidOutstanding = useMemo(
-    () => sumViewerUnpaidOrderBalances(orders, allocations),
+  const overviewShopeeDebt = useMemo(
+    () => sumUnpaidOrderBalances(orders, allocations),
     [orders, allocations],
   )
   const loadData = async () => {
@@ -572,7 +562,7 @@ export default function App() {
       {mobileMenuOpen && <MobileNavigationDrawer profile={profile} activeTab={displayTab} isAdmin={isAdmin} onClose={closeMobileMenu} onNavigate={(nextTab) => { closeMobileMenu(); navigateToTab(nextTab) }} onSignOut={() => { setMobileMenuOpen(false); void signOut() }} />}
 
       <div className="main-area" {...(mobileMenuOpen ? { inert: '' } as unknown as React.HTMLAttributes<HTMLDivElement> : {})} aria-hidden={mobileMenuOpen || undefined}>
-        {displayTab === 'overview' && <Overview outstanding={isAdmin ? outstanding : viewerUnpaidOutstanding} plans={plans} installmentQrStates={installmentQrStates} hasPaymentQr={Boolean(paymentQrUrl)} isAdmin={isAdmin} onPay={() => setShowPayCard(true)} onPayInstallment={setPayingInstallmentPlanId} onNavigate={navigateToTab} />}
+        {displayTab === 'overview' && <Overview outstanding={overviewShopeeDebt} plans={plans} installmentQrStates={installmentQrStates} hasPaymentQr={Boolean(paymentQrUrl)} isAdmin={isAdmin} onPay={() => setShowPayCard(true)} onPayInstallment={setPayingInstallmentPlanId} onNavigate={navigateToTab} />}
         {displayTab === 'orders' && <OrdersPanel orders={orders} allocations={allocations} cycles={cycles} isAdmin={isAdmin} hasPaymentQr={Boolean(paymentQrUrl)} onPay={() => setShowPayCard(true)} onUpdated={async () => { await loadData() }} onCreateConfirmed={(savedOrder, cycle) => {
         setOrders((current) => current.some((item) => item.id === savedOrder.id) ? current.map((item) => item.id === savedOrder.id ? savedOrder : item) : [savedOrder, ...current])
         setCycles((current) => current.some((item) => item.id === cycle.id) ? current.map((item) => item.id === cycle.id ? { ...item, ...cycle } : item) : [cycle, ...current].sort((left, right) => right.starts_on.localeCompare(left.starts_on)))
