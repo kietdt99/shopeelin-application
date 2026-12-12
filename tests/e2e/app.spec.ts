@@ -665,7 +665,8 @@ test('Viewer overview payment action aligns responsively without overflow or ove
   }
 })
 
-test('Viewer Overview sums unpaid order balances across every cycle without ledger offsets', async ({ page }) => {
+for (const role of ['admin', 'viewer'] as const) {
+test(`${role} Overview sums unpaid order balances across every cycle without ledger offsets`, async ({ page }) => {
   const decemberCycle: MockCycle = { id: 'overview-december', label: '12.2026', starts_on: '2026-11-21', ends_on: '2026-12-20', opening_balance: 0, status: 'open' }
   const orders: MockOrder[] = [
     { id: 'overview-june-unpaid', description: 'June unpaid with allocation', placed_at: '2026-06-10', amount: 100_000, status: 'unpaid', billing_cycle_id: juneCycle.id },
@@ -676,7 +677,7 @@ test('Viewer Overview sums unpaid order balances across every cycle without ledg
     { id: 'overview-deleted', description: 'Soft-deleted order', placed_at: '2026-06-15', amount: 60_000, status: 'unpaid', billing_cycle_id: juneCycle.id, deleted_at: '2026-06-16T00:00:00.000Z' },
   ]
 
-  await mockSupabase(page, 'viewer', {
+  await mockSupabase(page, role, {
     orders,
     cycles: [mayCycle, juneCycle, decemberCycle],
     allocations: [
@@ -688,12 +689,14 @@ test('Viewer Overview sums unpaid order balances across every cycle without ledg
     ],
     ledgerEntries: [{ id: 'overview-opening-credit', billing_cycle_id: mayCycle.id, entry_date: '2026-05-01', kind: 'opening_credit', amount: -5_000_000, description: 'Opening credit' }],
   })
-  await signIn(page, 'viewer')
+  await signIn(page, role)
 
   const debtCard = page.locator('.overview-debt-card:visible, .mobile-shopee-debt-card:visible').first()
   await expect(debtCard.locator('.overview-debt-copy > strong:visible, .mobile-debt-amount:visible').first()).toHaveText('155.000 ₫')
-  await expect(debtCard).toContainText('12.2026 (21/11/2026 – 20/12/2026)')
+  const currentCycle = page.locator('.overview-debt-cycle:visible, .overview-current-cycle:visible, .mobile-debt-cycle-row:visible, .mobile-cycle-card:visible, .viewer-details-card:visible').first()
+  await expect(currentCycle).toContainText('12.2026 (21/11/2026 – 20/12/2026)')
 })
+}
 
 for (const role of ['admin', 'viewer'] as const) {
   test(`${role} sees the correct deleted-order filter option when none are deleted`, async ({ page }) => {
@@ -1760,9 +1763,9 @@ test('Admin confirms a Shopee cancellation and records only the entered refund a
   expect(mock.ledgerEntries).toHaveLength(1)
   expect(mock.ledgerEntries[0]).toMatchObject({ kind: 'refund', amount: 2500, billing_cycle_id: mayCycle.id })
 
-  // The canceled purchase is excluded, while its retained 3,000 VND payment credit and 2,500 VND refund adjustment offset other debt.
+  // The canceled purchase is excluded. Its retained allocation and refund stay in the ledger, but the Overview metric is order-based and does not offset other unpaid orders with global ledger entries.
   await navigateToAppTab(page, 'overview')
-  await expectShopeeDebtAmount(page, '9.500 ₫')
+  await expectShopeeDebtAmount(page, '10.000 ₫')
 })
 
 test('Viewer cannot see soft-deleted order history returned by the Orders endpoint', async ({ page }) => {

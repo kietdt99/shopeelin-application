@@ -37,3 +37,5 @@ Do not add or run tests, scripts, or diagnostic instrumentation solely because a
 
 QA is responsible for end-to-end product quality: requirements, business logic, data integrity, security/RLS/Auth, migration safety, UI/responsive/accessibility, regression, and release readiness. QA reports findings with severity and evidence to the Tech Lead. The Tech Lead decides whether to fix directly, assign an implementation task, or ask the customer for a consolidated product decision.
 
+Customer review is for the finished product outcome, not for finding system, test, or integration failures. Before presenting a build in any environment, QA must independently verify the changed behavior, relevant roles and business calculations, review whether tests assert visible outcomes and edge cases, and distinguish proven behavior from unresolved product decisions. The Tech Lead must review QA evidence and the actual assertions, not only the pass count, then confirm the build is coherent and ready for customer review. If a material product decision remains, consolidate it and ask before exposing a known ambiguous or defective result as a review candidate.
+
