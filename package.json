@@ -1,17 +1,21 @@
 {
   "name": "shopee-lin",
   "private": true,
-  "version": "0.2.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "supabase:local:start": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev/start-local-supabase.ps1",
     "supabase:local:stop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev/stop-local-supabase.ps1",
     "build": "tsc -b && vite build",
+    "build:preview": "node scripts/qa/verify-preview-build-env.mjs && tsc -b && vite build --mode preview && node scripts/qa/verify-preview-artifact.mjs dist",
     "preview": "vite preview",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
+    "test:e2e:impact": "node scripts/qa/run-impact-e2e.mjs",
+    "test:impact:verify": "node --test tests/unit/test-impact-selection.test.mjs",
+    "test:prod-smoke": "playwright test --config=playwright.prod-smoke.config.ts",
     "test:api:local": "node scripts/qa/verify-local-api-security.mjs",
     "test:bundle": "pnpm build && node scripts/qa/check-bundle-size.mjs"
   },
@@ -20,7 +24,9 @@
     "jsqr": "^1.4.0",
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "tesseract.js": "6.0.1",
+    "tesseract.js-core": "6.1.2"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",

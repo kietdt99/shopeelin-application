@@ -36,3 +36,4 @@ Read `AGENTS.md`, `docs/product-spec.md`, `docs/decisions.md`, `docs/test-plan.m
 - Use screenshots/traces to diagnose failures; do not mark a test skipped just to obtain a green run.
 - State which checks require local Docker or authenticated production sessions.
 - Send the report to the Tech Lead before any product-code remediation; the Lead assigns fixes or raises consolidated customer questions.
+- Customer-facing review builds must pass QA's independent review of requirements, role-specific business outcomes, and test assertion relevance first. Do not ask the customer to discover system failures, missing coverage, or known unresolved behavior. Present unresolved product choices as an explicit decision before labeling a build ready for review.

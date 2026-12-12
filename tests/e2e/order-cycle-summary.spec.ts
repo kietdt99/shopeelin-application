@@ -1,4 +1,4 @@
-import { test, expect, mockSupabase, signIn } from './fixtures'
+import { test, expect, mockSupabase, signIn, navigateToAppTab } from './fixtures'
 import type { MockCycle, MockOrder } from './fixtures'
 
 const may: MockCycle = { id: 'summary-may', label: '05.2026', starts_on: '2026-04-21', ends_on: '2026-05-20', opening_balance: 0, status: 'open' }
@@ -30,7 +30,7 @@ for (const role of ['admin', 'viewer'] as const) {
     })
     await page.goto('/')
     await signIn(page, role)
-    await page.getByRole('button', { name: 'Đơn Hàng' }).click()
+    await navigateToAppTab(page, 'orders')
 
     const summary = page.locator('.cycle-payment-summary')
     const paidTotal = summary.locator('.cycle-payment-metric').nth(0)
@@ -61,7 +61,7 @@ for (const role of ['admin', 'viewer'] as const) {
     await expect(unpaidTotal).toContainText('750')
     await page.getByRole('button', { name: 'Áp Dụng Bộ Lọc' }).click()
 
-    await expect(summary).toContainText('2 kỳ đã chọn')
+    await expect(summary).toContainText('2 Kỳ Đã Chọn')
     await expect(paidTotal).toContainText('850')
     await expect(unpaidTotal).toContainText('2.650')
 
@@ -79,7 +79,7 @@ for (const role of ['admin', 'viewer'] as const) {
     await expect(unpaidTotal).toContainText('1.900')
     await page.getByRole('button', { name: 'Áp Dụng Bộ Lọc' }).click()
 
-    await expect(summary).toContainText('Tất cả kỳ')
+    await expect(summary).toContainText('Tất Cả Kỳ')
     await expect(paidTotal).toContainText('1.150')
     await expect(unpaidTotal).toContainText('3.150')
   })

@@ -1,9 +1,8 @@
-name: Deploy release
+name: Deploy legacy GitHub Pages fallback
 
+# GitHub Pages is retained as a manual fallback. Vercel is the production host.
+# Never publish a version-candidate branch to Pages.
 on:
-  push:
-    branches:
-      - 'release/**'
   workflow_dispatch:
 
 permissions:
@@ -17,6 +16,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/release/production'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -38,6 +38,7 @@ jobs:
           VITE_PAYEE_NAME: ${{ vars.VITE_PAYEE_NAME }}
           VITE_PAYEE_ACCOUNT: ${{ vars.VITE_PAYEE_ACCOUNT }}
           VITE_PAYEE_BANK: ${{ vars.VITE_PAYEE_BANK }}
+          VITE_BASE_PATH: /shopeelin-application/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

@@ -1,18 +1,66 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, ArrowUpDown, CheckCircle2, ChevronDown, CircleX, CreditCard, Download, Eye, EyeOff, LogOut, Package, Plus, QrCode, ReceiptText, RotateCcw, Search, Pencil, Trash2, Users, X } from 'lucide-react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ArrowDown, ArrowUp, ArrowUpDown, CalendarDays, CheckCircle2, ChevronDown, CircleX, CreditCard, Crown, Download, Eye, EyeOff, Info, LogOut, Package, Plus, QrCode, ReceiptText, RotateCcw, Search, Pencil, Trash2, Users, X, Menu, House, ChartNoAxesColumnIncreasing, Wallet, ChevronRight } from 'lucide-react'
 import { formatDate, formatVnd } from './lib/format'
 import { billingCycleLabel, billingCycleRange } from './lib/billingCycle'
-import { summarizeOrderPaymentsByCycle, type OrderPaymentAllocation } from './lib/orderCycleSummary'
+import { sumUnpaidOrderBalances, summarizeOrderPaymentsByCycle, type OrderPaymentAllocation } from './lib/orderCycleSummary'
 import { orderFilterStatus, sortOrders, type OrderFilterStatus, type OrderSortDirection, type OrderSortKey } from './lib/orderSort'
 import { parseVndInput } from './lib/vnd'
+import { mapShopeeOrderOcrText } from './lib/shopeeOrderOcr'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 import { ProfileAvatar } from './ProfileAvatar'
-import defaultAvatar from './avatar-default.svg'
-import type { InstallmentPlan, Order, Payment, PaymentSettings, Profile } from './types'
-import { DebtSummaryCard } from './components/v020/DebtSummaryCard'
-import { DebtSummaryGrid } from './components/v020/DebtSummaryGrid'
+import type { InstallmentPlan, Order, OrderItemSnapshot, Payment, PaymentSettings, Profile } from './types'
 import { QrDialogShell, type QrDialogImageState } from './components/v020/QrDialogShell'
+import { BrandLogo } from './components/BrandLogo'
+import { SenVuonDebtIllustration, SenVuonLotusArt, SenVuonPortraitAsset, SenVuonProductImage } from './components/SenVuonIllustrations'
 import { decodeQrTransferNote, type QrTransferNoteResult } from './lib/qrTransferNote'
+import ocrWorkerAssetUrl from 'tesseract.js/dist/worker.min.js?url'
+import ocrCoreAssetUrl from 'tesseract.js-core/tesseract-core-lstm.wasm.js?url'
+
+type LocalOcrWorkerHandle = {
+  terminate: () => Promise<unknown>
+  recognize(image: string): Promise<{ data: { text: string } }>
+}
+
+function createOrderIdempotencyKey() {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+
+  const bytes = new Uint8Array(16)
+  crypto.getRandomValues(bytes)
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
+const pendingAddOrderIdempotencyStorageKey = 'shopeelin.pending-add-order-idempotency.v1'
+
+function readPendingAddOrderIdempotencyKey(): string | null {
+  try {
+    const key = window.sessionStorage.getItem(pendingAddOrderIdempotencyStorageKey)
+    return key && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key) ? key : null
+  } catch {
+    return null
+  }
+}
+
+function persistPendingAddOrderIdempotencyKey(key: string): boolean {
+  try {
+    window.sessionStorage.setItem(pendingAddOrderIdempotencyStorageKey, key)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function clearPendingAddOrderIdempotencyKey(expectedKey: string) {
+  try {
+    if (window.sessionStorage.getItem(pendingAddOrderIdempotencyStorageKey) === expectedKey) {
+      window.sessionStorage.removeItem(pendingAddOrderIdempotencyStorageKey)
+    }
+  } catch {
+    // A stale marker is safer than deleting an unknown session value.
+  }
+}
 
 type InstallmentPlanWithQr = InstallmentPlan & { payment_qr_image_path: string | null }
 type InstallmentQrLoadState = { status: 'missing' | 'loading' | 'error'; url: '' } | { status: 'ready'; url: string }
@@ -49,16 +97,53 @@ function isValidInstallmentQrSignedUrl(value: string | null | undefined): value 
 type Tab = 'overview' | 'orders' | 'installments' | 'reports' | 'accounts' | 'payment-settings'
 
 const validTabs: Tab[] = ['overview', 'orders', 'installments', 'reports', 'accounts', 'payment-settings']
+const routeByTab: Record<Tab, string> = {
+  overview: '',
+  orders: 'orders/admin',
+  installments: 'installments/admin',
+  reports: 'report',
+  accounts: 'accounts-management',
+  'payment-settings': 'payments-management',
+}
+
+const viewerRouteByTab: Partial<Record<Tab, string>> = {
+  orders: 'orders/viewer',
+  installments: 'installments/viewer',
+}
+
+const legacyRouteByTab: Partial<Record<Tab, string>> = {
+  orders: 'orders-management',
+  installments: 'installments-management',
+}
+
+function tabPath(tab: Tab, isAdmin: boolean) {
+  const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`
+  const route = isAdmin ? routeByTab[tab] : (viewerRouteByTab[tab] ?? routeByTab[tab])
+  return `${basePath}${route}`
+}
 
 function tabFromUrl(url: URL): Tab {
+  const basePath = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`
+  const relativePath = url.pathname.startsWith(basePath) ? url.pathname.slice(basePath.length) : url.pathname.replace(/^\/+/, '')
+  const normalizedPath = relativePath.replace(/\/+$/, '')
+  if (normalizedPath) {
+    const pathEntry = [
+      ...Object.entries(routeByTab),
+      ...Object.entries(viewerRouteByTab),
+      ...Object.entries(legacyRouteByTab),
+    ].find(([, path]) => path === normalizedPath)
+    if (pathEntry) return pathEntry[0] as Tab
+  }
+
+  // Keep old emailed/bookmarked URLs usable and normalize them on page load.
   const value = url.searchParams.get('tab')
   return validTabs.includes(value as Tab) ? value as Tab : 'overview'
 }
 
-function urlForTab(tab: Tab) {
+function urlForTab(tab: Tab, isAdmin: boolean) {
   const url = new URL(window.location.href)
-  if (tab === 'overview') url.searchParams.delete('tab')
-  else url.searchParams.set('tab', tab)
+  url.pathname = tabPath(tab, isAdmin)
+  url.searchParams.delete('tab')
   return `${url.pathname}${url.search}${url.hash}`
 }
 
@@ -97,6 +182,12 @@ const localLoginAccounts = localSupabaseUrl
       { role: 'Viewer', displayName: 'Tester Quèn', email: import.meta.env.VITE_LOCAL_VIEWER_EMAIL ?? '' },
     ].filter((account) => account.email)
   : []
+const stagingLoginShortcutsEnabled = (() => {
+  if (import.meta.env.VITE_STAGING_LOGIN_SHORTCUTS !== 'true' || import.meta.env.DEV) return false
+  // Preview deployments use unique *.vercel.app hostnames. Keep the stable
+  // Production alias fail-closed even if its environment variable is mis-set.
+  return window.location.hostname !== 'shopeelin.vercel.app'
+})()
 const now = new Date()
 const today = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`
 const cycleDisplay = (cycle: { label: string; starts_on: string; ends_on: string }) => `${cycle.label} (${formatDate(cycle.starts_on)} – ${formatDate(cycle.ends_on)})`
@@ -144,50 +235,61 @@ export default function App() {
   const [allocations, setAllocations] = useState<OrderPaymentAllocation[]>([])
   const [ledgerEntries, setLedgerEntries] = useState<any[]>([])
   const [closings, setClosings] = useState<any[]>([])
-  const [reportCycle, setReportCycle] = useState('')
+  const [dataLoadedAt, setDataLoadedAt] = useState<Date | null>(null)
   const [installmentPayments, setInstallmentPayments] = useState<any[]>([])
   const [accounts, setAccounts] = useState<Profile[]>([])
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null)
 
   const client = supabase
   const isAdmin = profile?.role === 'admin'
+  const displayTab = !isAdmin && tab === 'reports' ? 'orders' : tab
 
   const navigateToTab = (nextTab: Tab) => {
-    if ((nextTab === 'accounts' || nextTab === 'payment-settings') && !isAdmin) return
+    if ((nextTab === 'accounts' || nextTab === 'payment-settings' || nextTab === 'reports') && !isAdmin) return
     setTab(nextTab)
-    const nextUrl = urlForTab(nextTab)
+    const nextUrl = urlForTab(nextTab, isAdmin)
     const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`
     if (nextUrl !== currentUrl) window.history.pushState(window.history.state, '', nextUrl)
   }
+  const closeMobileMenu = useCallback(() => {
+    setMobileMenuOpen(false)
+    window.requestAnimationFrame(() => mobileMenuTriggerRef.current?.focus())
+  }, [])
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = previousOverflow }
+  }, [mobileMenuOpen])
 
   useEffect(() => {
     const restoreTabFromUrl = () => {
       const currentUrl = new URL(window.location.href)
+      // Read the requested page from the URL after auth/profile has loaded so a
+      // reload or sign-in cannot silently reset a deep link to Overview.
       const requestedTab = tabFromUrl(currentUrl)
-      const adminOnlyTab = requestedTab === 'accounts' || requestedTab === 'payment-settings'
-      const nextTab = adminOnlyTab && !loading && !isAdmin ? 'overview' : requestedTab
+      const restrictedTab = requestedTab === 'accounts' || requestedTab === 'payment-settings' || requestedTab === 'reports'
+      const fallbackTab = requestedTab === 'reports' ? 'orders' : 'overview'
+      const nextTab = restrictedTab && !loading && !isAdmin ? fallbackTab : requestedTab
       setTab(nextTab)
 
       const rawTab = currentUrl.searchParams.get('tab')
-      const hasInvalidOrDefaultTab = rawTab !== null && (!validTabs.includes(rawTab as Tab) || nextTab === 'overview')
-      if (nextTab !== requestedTab || hasInvalidOrDefaultTab) {
-        window.history.replaceState(window.history.state, '', urlForTab(nextTab))
+      if (!loading && profile && (nextTab !== requestedTab || rawTab !== null || currentUrl.pathname !== tabPath(nextTab, isAdmin))) {
+        window.history.replaceState(window.history.state, '', urlForTab(nextTab, isAdmin))
       }
     }
 
-    window.addEventListener('popstate', restoreTabFromUrl)
+    const handlePopState = restoreTabFromUrl
+    window.addEventListener('popstate', handlePopState)
     restoreTabFromUrl()
-    return () => window.removeEventListener('popstate', restoreTabFromUrl)
-  }, [isAdmin, loading])
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [isAdmin, loading, profile])
 
-  const outstanding = useMemo(
-    () => {
-      const activeOrders = orders.filter((order) => order.status !== 'cancelled' && !order.deleted_at)
-      // A cancelled order no longer contributes its purchase amount, but retained payment allocations remain credits.
-      const nonDeletedOrderIds = new Set(orders.filter((order) => !order.deleted_at).map((order) => order.id))
-      const retainedAllocations = allocations.filter((allocation) => nonDeletedOrderIds.has(allocation.order_id))
-      return Math.max(0, activeOrders.reduce((total, order) => total + order.amount, 0) - retainedAllocations.reduce((total, allocation) => total + allocation.amount, 0) + ledgerEntries.reduce((total, entry) => total + entry.amount, 0))
-    },
-    [orders, allocations, ledgerEntries],
+  const overviewShopeeDebt = useMemo(
+    () => sumUnpaidOrderBalances(orders, allocations),
+    [orders, allocations],
   )
   const loadData = async () => {
     if (!client) return
@@ -206,7 +308,7 @@ export default function App() {
     const profilePromise = client.from('profiles').select('id,email,full_name,role,avatar_path').eq('id', user.id).single()
     const dataPromise = Promise.all([
       client.from('profiles').select('id,email,full_name,role').order('role').order('full_name'),
-      client.from('orders').select('id,placed_at,description,notes,shopee_order_url,amount,status,billing_cycle_id,deleted_at').order('placed_at', { ascending: false }),
+      client.from('orders').select('id,placed_at,description,notes,shopee_order_url,amount,status,billing_cycle_id,deleted_at,item_snapshot').order('placed_at', { ascending: false }),
       client.from('payments').select('id,paid_at,amount,note').order('paid_at', { ascending: false }),
       client.from('installment_summary').select('id,name,total_amount,total_paid,payment_qr_image_path'),
       client.from('billing_cycles').select('*').order('starts_on', { ascending: false }),
@@ -225,7 +327,8 @@ export default function App() {
       return
     }
 
-    setProfile(profileResult.data as Profile)
+    const loadedProfile = profileResult.data as Profile
+    setProfile(loadedProfile)
     const [accountResult, orderResult, paymentResult, planResult, cycleResult, installmentPaymentResult, allocationResult, ledgerResult, closingResult, paymentSettingsResult] = await dataPromise
     const loadedPaymentSettings = (paymentSettingsResult.data as PaymentSettings | null) ?? {
       singleton: true,
@@ -262,7 +365,10 @@ export default function App() {
         })]
       : []))
     setAccounts((accountResult.data ?? []) as Profile[])
-    if (!orderResult.error && orderResult.data) setOrders(orderResult.data as Order[])
+    if (!orderResult.error && orderResult.data) {
+      const loadedOrders = orderResult.data as Order[]
+      setOrders(loadedProfile.role === 'admin' ? loadedOrders : loadedOrders.filter((order) => !order.deleted_at))
+    }
     setPayments((paymentResult.data ?? []) as Payment[])
     setPlans(loadedPlans)
     if (!cycleResult.error && cycleResult.data) setCycles(cycleResult.data)
@@ -272,6 +378,7 @@ export default function App() {
     setClosings(closingResult.data ?? [])
     setMessage('')
     setLoading(false)
+    setDataLoadedAt(new Date())
   }
 
   const refreshInstallmentQrUrl = async (planId: string) => {
@@ -341,7 +448,31 @@ export default function App() {
     const { error } = await client.auth.signInWithPassword({ email: account.email, password: import.meta.env.VITE_LOCAL_DEV_PASSWORD })
     if (error) {
       setLoading(false)
-      setMessage(`Đăng nhập ${account.displayName} chưa thành công. Hãy khởi động lại Supabase cục bộ.`)
+      setMessage('Không thể đăng nhập nhanh lúc này. Hãy thử lại hoặc đăng nhập bằng email và mật khẩu.')
+    }
+  }
+
+  const signInAsStaging = async (role: 'admin' | 'viewer') => {
+    if (!client || !stagingLoginShortcutsEnabled) return
+    setLoading(true)
+    setMessage('')
+    try {
+      const response = await fetch('/api/staging-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role }),
+      })
+      if (!response.ok) throw new Error('Staging login unavailable')
+      const session = await response.json() as { access_token?: string; refresh_token?: string }
+      if (!session.access_token || !session.refresh_token) throw new Error('Staging session missing')
+      const { error } = await client.auth.setSession({
+        access_token: session.access_token,
+        refresh_token: session.refresh_token,
+      })
+      if (error) throw error
+    } catch {
+      setLoading(false)
+      setMessage('Không thể đăng nhập nhanh lúc này. Hãy thử lại hoặc đăng nhập bằng email và mật khẩu.')
     }
   }
 
@@ -389,7 +520,13 @@ export default function App() {
   }
 
   const signOut = async () => {
-    await client?.auth.signOut()
+    const { error } = await client?.auth.signOut() ?? { error: null }
+    if (error) {
+      setMessage('Không thể đăng xuất lúc này. Hãy thử lại.')
+      return
+    }
+    window.history.replaceState(window.history.state, '', tabPath('overview', isAdmin))
+    setTab('overview')
     setProfile(null)
     setOrders([])
   }
@@ -399,39 +536,39 @@ export default function App() {
   // have both loaded. Several panels initialize local state from these props.
   if (loading) return <LoadingScreen />
   if (passwordSetup) return <PasswordSetup email={email} password={password} message={message} onPasswordChange={setPassword} onSubmit={updatePassword} />
-  if (!profile) return <Login email={email} password={password} message={message} localAccounts={localLoginAccounts} onLoginAsLocal={(account) => void signInAsLocal(account)} onEmailChange={setEmail} onPasswordChange={setPassword} onSubmit={signIn} onSetup={startPasswordSetup} onReset={startPasswordReset} />
+  if (!profile) return <Login email={email} password={password} message={message} localAccounts={localLoginAccounts} stagingShortcutsEnabled={stagingLoginShortcutsEnabled} onLoginAsLocal={(account) => void signInAsLocal(account)} onLoginAsStaging={(role) => void signInAsStaging(role)} onEmailChange={setEmail} onPasswordChange={setPassword} onSubmit={signIn} onSetup={startPasswordSetup} onReset={startPasswordReset} />
 
   return (
     <main className={`app-shell${isAdmin ? '' : ' app-shell-viewer'}`} aria-busy={loading}>
-      <aside className={`sidebar${isAdmin ? '' : ' viewer-sidebar'}`}>
-        <button className="brand-link" type="button" onClick={() => navigateToTab('overview')}>
-          <span className="brand-mark" aria-hidden="true">S</span><span>ShopeeLin</span>
+      <MobileAppHeader profile={profile} triggerRef={mobileMenuTriggerRef} expanded={mobileMenuOpen} onMenu={() => setMobileMenuOpen((open) => !open)} onHome={() => navigateToTab('overview')} onEditProfile={() => setShowDisplayName(true)} />
+      <aside className={`sidebar account-sidebar${isAdmin ? '' : ' viewer-sidebar'}`} {...(mobileMenuOpen ? { inert: '' } as unknown as React.HTMLAttributes<HTMLElement> : {})} aria-hidden={mobileMenuOpen || undefined}>
+        <button className="brand-link" type="button" aria-label="ShopeeLin" onClick={() => navigateToTab('overview')}>
+          <BrandLogo size={isAdmin ? 'regular' : 'compact'} />
         </button>
+        <SidebarUserCard profile={profile} onEdit={() => setShowDisplayName(true)} onSignOut={() => void signOut()} />
         {isAdmin ? <nav className="tabs" aria-label="Điều hướng">
           <TabButton active={tab === 'overview'} onClick={() => navigateToTab('overview')} icon={<ReceiptText size={18} />} label="Tổng Quan" />
-          <TabButton active={tab === 'orders'} onClick={() => navigateToTab('orders')} icon={<Package size={18} />} label="Đơn Hàng" />
-          <TabButton active={tab === 'installments'} onClick={() => navigateToTab('installments')} icon={<CreditCard size={18} />} label="Trả Góp" />
-          <TabButton active={tab === 'reports'} onClick={() => navigateToTab('reports')} icon={<ReceiptText size={18} />} label="Báo Cáo" />
-          <TabButton active={tab === 'accounts'} onClick={() => navigateToTab('accounts')} icon={<Users size={18} />} label="Tài Khoản" />
-          <TabButton active={tab === 'payment-settings'} onClick={() => navigateToTab('payment-settings')} icon={<QrCode size={18} />} label="Thanh Toán" />
-        </nav> : <>
-          <ViewerAccountControl profile={profile} onEdit={() => setShowDisplayName(true)} onSignOut={() => void signOut()} />
-          <ViewerNavigation tab={tab} onNavigate={navigateToTab} />
-        </>}
-        {isAdmin && <div className="sidebar-footer">
-          <SidebarProfile profile={profile} onEdit={() => setShowDisplayName(true)} onSignOut={() => void signOut()} />
-          <span className="app-version">v0.2.0</span>
-        </div>}
+          <TabButton active={tab === 'orders'} onClick={() => navigateToTab('orders')} icon={<Package size={18} />} label="Quản Lý Đơn Hàng" />
+          <TabButton active={tab === 'installments'} onClick={() => navigateToTab('installments')} icon={<CreditCard size={18} />} label="Quản Lý Trả Góp" />
+          <TabButton active={tab === 'reports'} onClick={() => navigateToTab('reports')} icon={<ChartNoAxesColumnIncreasing size={18} />} label="Quản Lý Báo Cáo" />
+          <TabButton active={tab === 'accounts'} onClick={() => navigateToTab('accounts')} icon={<Users size={18} />} label="Quản Lý Tài Khoản" />
+          <TabButton active={tab === 'payment-settings'} onClick={() => navigateToTab('payment-settings')} icon={<QrCode size={18} />} label="Quản Lý Thanh Toán" />
+        </nav> : <ViewerNavigation tab={displayTab} onNavigate={navigateToTab} />}
+        <div className="sidebar-footer">
+          <span className="app-version">v2.0.0</span>
+        </div>
       </aside>
 
-      <div className="main-area">
-        {tab === 'overview' && <Overview outstanding={outstanding} plans={plans} installmentQrStates={installmentQrStates} installmentQrNotes={installmentQrNotes} hasPaymentQr={Boolean(paymentQrUrl)} isAdmin={isAdmin} onPay={() => setShowPayCard(true)} onPayInstallment={setPayingInstallmentPlanId} onRetryPlanQr={refreshInstallmentQrUrl} onNavigate={navigateToTab} />}
-      {tab === 'orders' && <OrdersPanel orders={orders} allocations={allocations} cycles={cycles} isAdmin={isAdmin} onUpdated={async () => { await loadData() }} onCreateConfirmed={(savedOrder, cycle) => {
+      {mobileMenuOpen && <MobileNavigationDrawer profile={profile} activeTab={displayTab} isAdmin={isAdmin} onClose={closeMobileMenu} onNavigate={(nextTab) => { closeMobileMenu(); navigateToTab(nextTab) }} onSignOut={() => { setMobileMenuOpen(false); void signOut() }} />}
+
+      <div className="main-area" {...(mobileMenuOpen ? { inert: '' } as unknown as React.HTMLAttributes<HTMLDivElement> : {})} aria-hidden={mobileMenuOpen || undefined}>
+        {displayTab === 'overview' && <Overview outstanding={overviewShopeeDebt} plans={plans} installmentQrStates={installmentQrStates} hasPaymentQr={Boolean(paymentQrUrl)} isAdmin={isAdmin} onPay={() => setShowPayCard(true)} onPayInstallment={setPayingInstallmentPlanId} onNavigate={navigateToTab} />}
+        {displayTab === 'orders' && <OrdersPanel orders={orders} allocations={allocations} cycles={cycles} isAdmin={isAdmin} hasPaymentQr={Boolean(paymentQrUrl)} onPay={() => setShowPayCard(true)} onUpdated={async () => { await loadData() }} onCreateConfirmed={(savedOrder, cycle) => {
         setOrders((current) => current.some((item) => item.id === savedOrder.id) ? current.map((item) => item.id === savedOrder.id ? savedOrder : item) : [savedOrder, ...current])
         setCycles((current) => current.some((item) => item.id === cycle.id) ? current.map((item) => item.id === cycle.id ? { ...item, ...cycle } : item) : [cycle, ...current].sort((left, right) => right.starts_on.localeCompare(left.starts_on)))
       }} />}
-        {tab === 'installments' && <InstallmentsPanel plans={plans} installmentQrStates={installmentQrStates} installmentQrNotes={installmentQrNotes} isAdmin={isAdmin} onRefreshPlanQr={refreshInstallmentQrUrl} onUpdated={loadData} />}
-        {tab === 'reports' && <ReportsPanel orders={orders} payments={payments} plans={plans} cycles={cycles} ledgerEntries={ledgerEntries} closings={closings} selected={reportCycle} onSelect={setReportCycle} onUpdated={loadData} isAdmin={isAdmin} />}
+        {displayTab === 'installments' && <InstallmentsPanel plans={plans} installmentQrStates={installmentQrStates} installmentQrNotes={installmentQrNotes} isAdmin={isAdmin} onRefreshPlanQr={refreshInstallmentQrUrl} onUpdated={loadData} />}
+        {isAdmin && tab === 'reports' && <ReportsPanel cycles={cycles} onUpdated={loadData} />}
         {tab === 'accounts' && isAdmin && <AccountsPanel accounts={accounts} />}
         {tab === 'payment-settings' && isAdmin && <PaymentSettingsPanel settings={paymentSettings} currentImageUrl={paymentQrUrl} plans={plans} installmentQrStates={installmentQrStates} installmentQrNotes={installmentQrNotes} onRefreshPlanQr={refreshInstallmentQrUrl} onSaved={loadData} />}
       </div>
@@ -445,20 +582,8 @@ export default function App() {
 }
 
 function SidebarProfile({ profile, onEdit, onSignOut }: { profile: Profile; onEdit: () => void; onSignOut: () => void }) {
-  const [avatarUrl, setAvatarUrl] = useState('')
-
-  useEffect(() => {
-    let active = true
-    setAvatarUrl('')
-    if (!supabase || !profile.avatar_path) return () => { active = false }
-    void supabase.storage.from('profile-avatars').createSignedUrl(profile.avatar_path, 1800).then(({ data, error }) => {
-      if (active && !error) setAvatarUrl(data.signedUrl)
-    })
-    return () => { active = false }
-  }, [profile.avatar_path])
-
   return <section className="sidebar-profile" aria-label="Hồ Sơ">
-    <img className="sidebar-avatar" src={avatarUrl || defaultAvatar} alt={`Ảnh đại diện ${profile.full_name}`} />
+    <SignedProfileAvatar profile={profile} className="sidebar-avatar" />
     <div className="sidebar-profile-meta">
       <strong className="sidebar-profile-name">{profile.full_name}</strong>
       <span className="sidebar-profile-role">{profile.role === 'admin' ? 'Admin' : 'Viewer'}</span>
@@ -477,7 +602,7 @@ function ConfigurationNotice() {
 function LoadingScreen() {
   return (
     <main className="loading-screen" role="status" aria-label="Đang tải ShopeeLin">
-      <span className="loading-spinner" aria-hidden="true"><span className="brand-mark">S</span></span>
+      <span className="loading-spinner" aria-hidden="true"><img src={`${import.meta.env.BASE_URL}shopeelin-lotus.svg`} alt="" /></span>
       <span className="loading-caption">Đang chuẩn bị ShopeeLin</span>
     </main>
   )
@@ -488,7 +613,9 @@ type LoginProps = {
   password: string
   message: string
   localAccounts: { role: string; displayName: string; email: string }[]
+  stagingShortcutsEnabled: boolean
   onLoginAsLocal: (account: { role: string; displayName: string; email: string }) => void
+  onLoginAsStaging: (role: 'admin' | 'viewer') => void
   onEmailChange: (value: string) => void
   onPasswordChange: (value: string) => void
   onSubmit: (event: React.FormEvent<HTMLFormElement>) => void
@@ -496,20 +623,84 @@ type LoginProps = {
   onReset: () => void
 }
 
-function Login({ email, password, message, localAccounts, onLoginAsLocal, onEmailChange, onPasswordChange, onSubmit, onSetup, onReset }: LoginProps) {
+function Login({ email, password, message, localAccounts, stagingShortcutsEnabled, onLoginAsLocal, onLoginAsStaging, onEmailChange, onPasswordChange, onSubmit, onSetup, onReset }: LoginProps) {
   const [showPassword, setShowPassword] = useState(false)
+  const [quickLoginOpen, setQuickLoginOpen] = useState(false)
+  const logoTapCount = useRef(0)
+  const logoTapTimeout = useRef<number | null>(null)
+  const quickLoginAvailable = localAccounts.length > 0 || stagingShortcutsEnabled
 
-  if (localAccounts.length > 0) {
-    return <main className="centered"><section className="auth-card"><p className="eyebrow">ShopeeLin · Dùng Thử</p><h1>Chọn Tài Khoản</h1><p>Chọn một tài khoản để kiểm tra quyền và giao diện.</p><section className="local-login-picker" aria-label="Tài Khoản Dùng Thử"><div className="local-login-options">{localAccounts.map((account) => <button className="local-login-option" data-testid={`local-login-${account.role === 'Admin' ? 'admin' : 'tester'}`} key={account.email} type="button" onClick={() => onLoginAsLocal(account)}><strong>{account.role}</strong><span>{account.displayName}</span></button>)}</div><p className="local-login-hint">Chỉ kết nối Supabase cục bộ; không đăng nhập vào bản chính thức.</p></section>{message && <p className="form-message">{message}</p>}</section></main>
+  useEffect(() => () => {
+    if (logoTapTimeout.current !== null) window.clearTimeout(logoTapTimeout.current)
+  }, [])
+
+  const handleLogoTap = () => {
+    if (!quickLoginAvailable) return
+    logoTapCount.current += 1
+    if (logoTapTimeout.current !== null) window.clearTimeout(logoTapTimeout.current)
+    if (logoTapCount.current >= 5) {
+      logoTapCount.current = 0
+      setQuickLoginOpen(true)
+      logoTapTimeout.current = null
+      return
+    }
+    logoTapTimeout.current = window.setTimeout(() => {
+      logoTapCount.current = 0
+      logoTapTimeout.current = null
+    }, 1800)
+  }
+
+  if (quickLoginOpen) {
+    return (
+      <main className="centered">
+        <section className="auth-card">
+          <div className="login-brand"><BrandLogo /></div>
+          <p className="eyebrow">Dùng Thử</p>
+          <h1>Chọn Tài Khoản</h1>
+          <p>Chọn một tài khoản để kiểm tra quyền và giao diện.</p>
+          <section className="local-login-picker" data-testid="quick-login-picker" aria-label="Tài Khoản Dùng Thử">
+            <div className="local-login-options">
+              {localAccounts.map((account) => (
+                <button
+                  className="local-login-option"
+                  data-testid={`local-login-${account.role === 'Admin' ? 'admin' : 'tester'}`}
+                  key={account.email}
+                  type="button"
+                  onClick={() => onLoginAsLocal(account)}
+                >
+                  <strong>{account.role}</strong>
+                  <span>{account.displayName}</span>
+                </button>
+              ))}
+              {stagingShortcutsEnabled && <>
+                <button className="local-login-option" data-testid="staging-login-admin" type="button" onClick={() => onLoginAsStaging('admin')}>
+                  <strong>Admin</strong>
+                  <span>Đăng nhập môi trường Staging</span>
+                </button>
+                <button className="local-login-option" data-testid="staging-login-viewer" type="button" onClick={() => onLoginAsStaging('viewer')}>
+                  <strong>Viewer</strong>
+                  <span>Đăng nhập môi trường Staging</span>
+                </button>
+              </>}
+            </div>
+            <p className="local-login-hint">{localAccounts.length > 0 ? 'Chỉ kết nối Supabase cục bộ; không đăng nhập vào bản chính thức.' : 'Chỉ dùng dữ liệu thử nghiệm của Staging.'}</p>
+          </section>
+          {message && <p className="form-message">{message}</p>}
+          <button className="text-button quick-login-back" type="button" onClick={() => setQuickLoginOpen(false)}>Quay lại đăng nhập</button>
+        </section>
+      </main>
+    )
   }
 
   return (
     <main className="centered">
       <section className="auth-card">
         <h1 className="login-brand">
-          <span className="brand-mark" aria-hidden="true">S</span>
-          <span>ShopeeLin</span>
+          {quickLoginAvailable
+            ? <button className="login-brand-trigger" data-testid="login-brand-trigger" type="button" aria-label="ShopeeLin" onClick={handleLogoTap}><BrandLogo /></button>
+            : <BrandLogo />}
         </h1>
+        {quickLoginAvailable && <span className="sr-only" aria-live="polite">Nhấn nhanh logo ShopeeLin năm lần để mở đăng nhập dùng thử.</span>}
         <form onSubmit={onSubmit}>
           <div className="auth-field">
             <label htmlFor="login-email">Email</label>
@@ -548,7 +739,22 @@ function PasswordSetup({ email, password, message, onPasswordChange, onSubmit }:
 
 function AccountsPanel({ accounts }: { accounts: Profile[] }) {
   const [resetting, setResetting] = useState<Profile | null>(null)
-  return <section className="content-stack"><div className="page-heading"><div><p className="eyebrow">Admin</p><h2>Quản Lý Tài Khoản</h2></div></div><p className="hint">Tạo liên kết dùng một lần để người dùng đặt mật khẩu mới. Liên kết không gửi email và hết hạn sau 5 phút.</p><section className="list-card">{accounts.length === 0 ? <p className="empty-state">Chưa có tài khoản nào.</p> : accounts.map((account) => <article className="account-row" key={account.id}><div className="order-details"><strong>{account.full_name}</strong><span>{account.email} · {account.role === 'admin' ? 'Admin' : 'Người Xem'}</span></div>{account.role === 'viewer' && <button className="secondary-button" onClick={() => setResetting(account)}>Đặt Lại Mật Khẩu</button>}</article>)}</section>{resetting && <RecoveryLinkDialog account={resetting} onClose={() => setResetting(null)} />}</section>
+  return <section className="content-stack accounts-page">
+    <div className="page-heading"><div><p className="eyebrow">Không gian Sen Vườn · Admin</p><h2>Quản Lý Tài Khoản</h2></div></div>
+    <section className="accounts-intro" aria-label="Công cụ quản lý tài khoản">
+      <span className="accounts-intro-mark"><img src={`${import.meta.env.BASE_URL}shopeelin-lotus.svg`} alt="" /></span>
+      <div><h3>Tài khoản ShopeeLin</h3><p>Quản lý quyền truy cập và hỗ trợ người dùng khôi phục mật khẩu an toàn.</p></div>
+      <span className="accounts-count">{accounts.length} tài khoản</span>
+    </section>
+    <p className="accounts-guidance">Liên kết khôi phục chỉ dùng một lần, không gửi qua email và hết hạn sau 5 phút. Hãy chia sẻ riêng cho đúng người dùng.</p>
+    <section className="accounts-list" aria-label="Danh sách tài khoản">
+      {accounts.length === 0 ? <p className="empty-state">Chưa có tài khoản nào.</p> : accounts.map((account) => <article className="account-row" key={account.id}>
+        <div className="account-identity"><span className={`account-avatar account-avatar--${account.role}`} aria-hidden="true"><SenVuonPortraitAsset kind={profileDefaultPortraitKind(account)} /></span><div className="account-identity-copy"><strong>{account.full_name}</strong><span>{account.email}</span></div></div>
+        <div className="account-row-actions"><span className={`account-role account-role--${account.role}`}>{account.role === 'admin' ? 'Quản trị viên' : 'Người xem'}</span>{account.role === 'viewer' && <button className="secondary-button" onClick={() => setResetting(account)}>Đặt Lại Mật Khẩu</button>}</div>
+      </article>)}
+    </section>
+    {resetting && <RecoveryLinkDialog account={resetting} onClose={() => setResetting(null)} />}
+  </section>
 }
 
 function PaymentSettingsPanel({ settings, currentImageUrl, plans, installmentQrStates, installmentQrNotes, onRefreshPlanQr, onSaved }: { settings: PaymentSettings; currentImageUrl: string; plans: InstallmentPlanWithQr[]; installmentQrStates: Record<string, InstallmentQrLoadState>; installmentQrNotes: Record<string, InstallmentQrNoteState>; onRefreshPlanQr: (planId: string) => Promise<string>; onSaved: () => Promise<void> }) {
@@ -558,6 +764,49 @@ function PaymentSettingsPanel({ settings, currentImageUrl, plans, installmentQrS
   const [previewUrl, setPreviewUrl] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [showInstallmentQrHelp, setShowInstallmentQrHelp] = useState(false)
+  const [installmentQrHelpPlacement, setInstallmentQrHelpPlacement] = useState<'above' | 'below'>('below')
+  const installmentQrHelpTriggerRef = useRef<HTMLButtonElement>(null)
+  const installmentQrHelpContentRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!showInstallmentQrHelp) return
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShowInstallmentQrHelp(false)
+    }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [showInstallmentQrHelp])
+
+  useLayoutEffect(() => {
+    if (!showInstallmentQrHelp) return
+
+    const updateHelpPlacement = () => {
+      const trigger = installmentQrHelpTriggerRef.current
+      const content = installmentQrHelpContentRef.current
+      if (!trigger || !content) return
+
+      const triggerBounds = trigger.getBoundingClientRect()
+      const availableBelow = window.innerHeight - triggerBounds.bottom
+      const availableAbove = triggerBounds.top
+      const requiredHeight = content.getBoundingClientRect().height + 8
+      const placement = requiredHeight <= availableBelow
+        ? 'below'
+        : requiredHeight <= availableAbove
+          ? 'above'
+          : availableBelow >= availableAbove ? 'below' : 'above'
+
+      setInstallmentQrHelpPlacement(placement)
+    }
+
+    updateHelpPlacement()
+    window.addEventListener('resize', updateHelpPlacement)
+    window.addEventListener('scroll', updateHelpPlacement, true)
+    return () => {
+      window.removeEventListener('resize', updateHelpPlacement)
+      window.removeEventListener('scroll', updateHelpPlacement, true)
+    }
+  }, [showInstallmentQrHelp])
 
   useEffect(() => {
     if (!imageFile) {
@@ -656,8 +905,9 @@ function PaymentSettingsPanel({ settings, currentImageUrl, plans, installmentQrS
   }
 
   return <section className="content-stack payment-settings-panel">
-    <div className="page-heading"><div><p className="eyebrow">Admin</p><h2>Thiết Lập Thanh Toán</h2></div></div>
-    <section className="section-card">
+    <div className="page-heading"><div><p className="eyebrow">Không gian Sen Vườn · Admin</p><h2>Thiết Lập Thanh Toán</h2></div></div>
+    <section className="payment-settings-intro"><div><span className="payment-settings-kicker">Thanh Toán</span><h3>Thông tin nhận thanh toán</h3><p>Cập nhật ảnh QR chung và ghi chú dành cho Viewer.</p></div><img src={`${import.meta.env.BASE_URL}shopeelin-lotus.svg`} alt="" /></section>
+    <section className="section-card payment-settings-card">
       <form className="form-stack" onSubmit={saveSettings}>
         <label className="payment-image-label">Ảnh QR Thanh Toán<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void selectImage(event.target.files?.[0])} /></label>
         <p className="hint">Ảnh được hiển thị nguyên bản cho Viewer. Hệ thống chỉ kiểm tra định dạng, dung lượng và khả năng đọc tệp; không giải mã hay kiểm tra đích nhận tiền trong QR.</p>
@@ -669,8 +919,10 @@ function PaymentSettingsPanel({ settings, currentImageUrl, plans, installmentQrS
       </form>
     </section>
     <section className="section-card installment-payment-settings">
-      <div className="section-heading"><div><p className="overview-cycle-label">Khoản riêng</p><h2>QR Thanh Toán Trả Góp</h2></div></div>
-      <p className="hint installment-settings-intro">Mỗi ảnh QR được gắn với một khoản trả góp. Ảnh hiển thị nguyên bản; ứng dụng chỉ đọc nội dung chuyển khoản để hiển thị riêng, không hiển thị hoặc xác minh ngân hàng, người nhận hay đích nhận tiền và không xác nhận thanh toán.</p>
+      <div className="section-heading"><div><p className="overview-cycle-label">Khoản riêng</p><h2>QR Thanh Toán Trả Góp</h2></div><div className="installment-qr-help">
+        <button ref={installmentQrHelpTriggerRef} className="installment-qr-help__trigger" type="button" aria-label="Giải thích về QR trả góp" aria-expanded={showInstallmentQrHelp} aria-controls="installment-qr-help-text" aria-describedby={showInstallmentQrHelp ? 'installment-qr-help-text' : undefined} onClick={() => setShowInstallmentQrHelp((visible) => !visible)}><Info size={18} aria-hidden="true" /></button>
+        <div ref={installmentQrHelpContentRef} className="installment-qr-help__content" data-placement={installmentQrHelpPlacement} id="installment-qr-help-text" role="tooltip" hidden={!showInstallmentQrHelp}>Mỗi QR gắn riêng với một khoản trả góp. Ảnh được giữ nguyên; ứng dụng chỉ đọc nội dung chuyển khoản để hiển thị, không xác minh ngân hàng, người nhận, đích nhận tiền hay trạng thái thanh toán.</div>
+      </div></div>
       {plans.length === 0 ? <p className="empty-state">Tạo khoản trả góp trước khi thiết lập QR.</p> : <div className="installment-qr-admin-list">{plans.map((plan) => <article className="installment-qr-admin-card" key={plan.id}>
         <div className="installment-qr-admin-heading"><strong>{plan.name}</strong><span>Còn lại {formatVnd(Math.max(0, plan.total_amount - plan.total_paid))}</span></div>
         <InstallmentQrSettings plan={plan} qrState={installmentQrStates[plan.id] ?? { status: plan.payment_qr_image_path ? 'error' : 'missing', url: '' }} transferNote={installmentQrNotes[plan.id]} onRefreshImage={() => onRefreshPlanQr(plan.id)} onSaved={onSaved} />
@@ -718,7 +970,7 @@ function RecoveryLinkDialog({ account, onClose }: { account: Profile; onClose: (
     }
   }
 
-  return <Dialog title="Đặt Lại Mật Khẩu" onClose={onClose}><div className="form-stack"><p>Tài khoản: <strong>{account.full_name}</strong> · {account.email}</p>{!link && <><p className="hint">Tạo liên kết đặt lại mật khẩu dùng một lần. Liên kết không gửi email; hãy gửi riêng cho người dùng.</p><button className="primary-button" type="button" disabled={loading} onClick={() => void createLink()}>{loading ? 'Đang tạo liên kết…' : 'Tạo Liên Kết'}</button></>}{error && <p className="form-message">{error}</p>}{link && <><label>Liên Kết Khôi Phục<input readOnly value={link} onFocus={(event) => event.currentTarget.select()} /></label><div className="recovery-link-actions"><span className={remaining === 0 ? 'expired' : 'hint'}>{remaining === 0 ? 'Liên kết đã hết hạn' : `Hết hạn sau ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`}</span><button className="primary-button compact" type="button" disabled={remaining === 0} onClick={() => void copyLink()}>{copied ? 'Đã Sao Chép' : 'Sao Chép Liên Kết'}</button></div><p className="hint">Gửi liên kết riêng cho người dùng. Liên kết chỉ dùng một lần; khi mở, người dùng sẽ đặt mật khẩu mới. Đóng cửa sổ sẽ xóa liên kết khỏi ứng dụng.</p></>}</div></Dialog>
+  return <Dialog title="Đặt Lại Mật Khẩu" onClose={onClose} className="sen-dialog recovery-dialog"><div className="form-stack"><div className="recovery-account-summary"><span className="account-avatar account-avatar--viewer" aria-hidden="true"><SenVuonPortraitAsset kind={profileDefaultPortraitKind(account)} /></span><div><span>Tài khoản người xem</span><strong>{account.full_name}</strong><small>{account.email}</small></div></div>{!link && <><p className="hint">Tạo liên kết đặt lại mật khẩu dùng một lần. Liên kết không gửi email; hãy gửi riêng cho người dùng.</p><button className="primary-button" type="button" disabled={loading} onClick={() => void createLink()}>{loading ? 'Đang tạo liên kết…' : 'Tạo Liên Kết'}</button></>}{error && <p className="form-message">{error}</p>}{link && <><label>Liên Kết Khôi Phục<input readOnly value={link} onFocus={(event) => event.currentTarget.select()} /></label><div className="recovery-link-actions"><span className={remaining === 0 ? 'expired' : 'hint'}>{remaining === 0 ? 'Liên kết đã hết hạn' : `Hết hạn sau ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`}</span><button className="primary-button compact" type="button" disabled={remaining === 0} onClick={() => void copyLink()}>{copied ? 'Đã Sao Chép' : 'Sao Chép Liên Kết'}</button></div><p className="hint">Gửi liên kết riêng cho người dùng. Liên kết chỉ dùng một lần; khi mở, người dùng sẽ đặt mật khẩu mới. Đóng cửa sổ sẽ xóa liên kết khỏi ứng dụng.</p></>}</div></Dialog>
 }
 
 function DisplayNameDialog({ profile, onClose, onSaved }: { profile: Profile; onClose: () => void; onSaved: () => Promise<void> }) {
@@ -736,105 +988,169 @@ function DisplayNameDialog({ profile, onClose, onSaved }: { profile: Profile; on
     await onSaved()
     onClose()
   }
-  return <Dialog title="Hồ Sơ" onClose={onClose}><form className="form-stack" onSubmit={save}><ProfileAvatar userId={profile.id} avatarPath={avatarPath} displayName={displayName} onPathChange={setAvatarPath} /><label><span className="label-title"><span className="label-copy">Tên Hiển Thị</span><span className="required-marker" aria-hidden="true">*</span></span><input required aria-required="true" maxLength={50} value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></label><label>Email<input className="readonly-input" type="email" readOnly aria-readonly="true" value={profile.email} /></label>{error && <p className="form-message">{error}</p>}<button className="primary-button" type="submit" disabled={saving}>{saving ? 'Đang lưu…' : 'Lưu Thay Đổi'}</button></form></Dialog>
+  return <Dialog title="Hồ Sơ" onClose={onClose} className="sen-dialog profile-dialog"><form className="form-stack" onSubmit={save}><div className="profile-dialog-intro"><img src={`${import.meta.env.BASE_URL}shopeelin-lotus.svg`} alt="" /><span>Thông tin cá nhân</span></div><ProfileAvatar userId={profile.id} avatarPath={avatarPath} displayName={displayName} onPathChange={setAvatarPath} /><label><span className="label-title"><span className="label-copy">Tên Hiển Thị</span><span className="required-marker" aria-hidden="true">*</span></span><input required aria-required="true" maxLength={50} value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></label><label>Email<input className="readonly-input" type="email" readOnly aria-readonly="true" value={profile.email} /></label>{error && <p className="form-message">{error}</p>}<button className="primary-button" type="submit" disabled={saving}>{saving ? 'Đang lưu…' : 'Lưu Thay Đổi'}</button></form></Dialog>
 }
 
 function TabButton({ active, onClick, icon, label }: { active: boolean; onClick: () => void; icon: React.ReactNode; label: string }) {
   return <button type="button" className={`tab ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} onClick={onClick}>{icon}<span>{label}</span></button>
 }
 
-function ViewerAccountControl({ profile, onEdit, onSignOut }: { profile: Profile; onEdit: () => void; onSignOut: () => void }) {
-  return <details className="viewer-account-control">
-    <summary><img src={defaultAvatar} alt="" /><span><strong>{profile.full_name}</strong><small>Viewer</small></span><ChevronDown size={16} aria-hidden="true" /></summary>
-    <div className="viewer-account-actions">
-      <button type="button" className="sidebar-action" onClick={onEdit}><Pencil size={15} aria-hidden="true" />Hồ Sơ</button>
-      <button type="button" className="sidebar-action" onClick={onSignOut}><LogOut size={15} aria-hidden="true" />Đăng Xuất</button>
+function MobileAppHeader({ profile, triggerRef, expanded, onMenu, onHome, onEditProfile }: { profile: Profile; triggerRef: React.RefObject<HTMLButtonElement>; expanded: boolean; onMenu: () => void; onHome: () => void; onEditProfile: () => void }) {
+  const roleLabel = profile.role === 'admin' ? 'Admin' : 'Viewer'
+  return <header className="mobile-app-header" {...(expanded ? { inert: '' } as unknown as React.HTMLAttributes<HTMLElement> : {})} aria-hidden={expanded || undefined}>
+    <button className="mobile-brand" type="button" aria-label="ShopeeLin - Tổng Quan" onClick={onHome}><BrandLogo size="compact" /></button>
+    <button className="mobile-header-account" type="button" aria-label={`${profile.full_name} ${roleLabel} — Mở Hồ Sơ`} onClick={onEditProfile}><SignedProfileAvatar profile={profile} className="mobile-header-avatar" /><span><strong>{profile.full_name}</strong>{' '}<small>{roleLabel}</small></span></button>
+    <button ref={triggerRef} className="mobile-menu-trigger" type="button" aria-label={expanded ? 'Menu điều hướng đang mở' : 'Mở menu điều hướng'} aria-haspopup="dialog" aria-expanded={expanded} onClick={onMenu}><Menu size={24} /></button>
+  </header>
+}
+
+function MobileNavigationDrawer({ profile, activeTab, isAdmin, onClose, onNavigate, onSignOut }: { profile: Profile; activeTab: Tab; isAdmin: boolean; onClose: () => void; onNavigate: (tab: Tab) => void; onSignOut: () => void }) {
+  const closeRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    closeRef.current?.focus()
+  }, [])
+  const links: Array<{ tab: Tab; label: string; icon: React.ReactNode }> = [
+    { tab: 'overview', label: 'Tổng Quan', icon: <House size={22} /> },
+    { tab: 'orders', label: isAdmin ? 'Quản Lý Đơn Hàng' : 'Đơn Hàng', icon: <Package size={22} /> },
+    { tab: 'installments', label: isAdmin ? 'Quản Lý Trả Góp' : 'Trả Góp', icon: <CreditCard size={22} /> },
+    ...(isAdmin ? [
+      { tab: 'reports' as Tab, label: 'Quản Lý Báo Cáo', icon: <ChartNoAxesColumnIncreasing size={22} /> },
+      { tab: 'accounts' as Tab, label: 'Quản Lý Tài Khoản', icon: <Users size={22} /> },
+      { tab: 'payment-settings' as Tab, label: 'Quản Lý Thanh Toán', icon: <Wallet size={22} /> },
+    ] : []),
+  ]
+  return <div className="mobile-drawer-layer">
+    <button className="mobile-drawer-backdrop" type="button" aria-label="Đóng menu" onClick={onClose} />
+    <aside className="mobile-drawer" role="dialog" aria-modal="true" aria-label="Menu ShopeeLin" tabIndex={-1} onKeyDown={(event) => {
+      if (event.key === 'Escape') { event.preventDefault(); onClose(); return }
+      if (event.key !== 'Tab') return
+      const focusable = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])'))
+        .filter((element) => element.getClientRects().length > 0 && !element.hasAttribute('disabled'))
+      if (!focusable.length) return
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
+    }}>
+      <div className="mobile-drawer-heading"><BrandLogo size="compact" /><button ref={closeRef} type="button" className="mobile-drawer-close" aria-label="Đóng menu" onClick={onClose}><X size={22} /></button></div>
+      <nav aria-label="Điều hướng chính">{links.map(({ tab, label, icon }) => <button type="button" key={tab} className={`mobile-drawer-link${activeTab === tab ? ' active' : ''}`} aria-current={activeTab === tab ? 'page' : undefined} onClick={() => onNavigate(tab)}>{icon}<span>{label}</span><ChevronRight size={18} className="mobile-drawer-chevron" /></button>)}</nav>
+      <div className="mobile-drawer-footer"><div className="mobile-drawer-profile"><SignedProfileAvatar profile={profile} className="mobile-drawer-avatar" /><span><strong>{profile.full_name}</strong><small>{profile.role === 'admin' ? 'Admin' : 'Viewer'}</small></span></div><button type="button" className="mobile-drawer-signout" onClick={onSignOut}><LogOut size={20} />Đăng Xuất</button><span className="app-version">v2.0.0</span></div>
+    </aside>
+  </div>
+}
+
+function profileDefaultPortraitKind(profile: Pick<Profile, 'full_name' | 'role'>) {
+  const normalizedName = profile.full_name.trim().toLocaleLowerCase('vi')
+  return profile.role === 'admin' || normalizedName === 'tester quèn' ? 'male' : 'female'
+}
+
+function SignedProfileAvatar({ profile, className }: { profile: Profile; className: string }) {
+  const [avatarUrl, setAvatarUrl] = useState('')
+  useEffect(() => {
+    let active = true
+    setAvatarUrl('')
+    if (!supabase || !profile.avatar_path) return () => { active = false }
+    void supabase.storage.from('profile-avatars').createSignedUrl(profile.avatar_path, 1800).then(({ data, error }) => {
+      if (active && !error) setAvatarUrl(data.signedUrl)
+    })
+    return () => { active = false }
+  }, [profile.avatar_path])
+
+  const portraitKind = profileDefaultPortraitKind(profile)
+  return <span className={`signed-profile-avatar signed-profile-avatar--${portraitKind} ${className}`}>
+    {avatarUrl
+      ? <img className="signed-profile-avatar__image" src={avatarUrl} alt="" />
+      : <SenVuonPortraitAsset kind={portraitKind} />}
+  </span>
+}
+function SidebarUserCard({ profile, onEdit, onSignOut }: { profile: Profile; onEdit: () => void; onSignOut: () => void }) {
+  const isAdmin = profile.role === 'admin'
+  return <section className="sidebar-user-card" aria-label="Tài Khoản">
+    <div className="sidebar-user-identity">
+      <button className="sidebar-user-avatar-button" type="button" aria-label="Mở Hồ Sơ" onClick={onEdit}><SignedProfileAvatar profile={profile} className="sidebar-user-avatar" /></button>
+      <div className="sidebar-user-meta"><strong>{profile.full_name}</strong><span className="sidebar-user-role">{isAdmin ? <Crown size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}{isAdmin ? 'Admin' : 'Viewer'}</span></div>
     </div>
-  </details>
+    <button className="sidebar-user-signout" type="button" aria-label="Đăng Xuất" onClick={onSignOut}><LogOut size={17} aria-hidden="true" />Đăng Xuất</button>
+  </section>
 }
 
 function ViewerNavigation({ tab, onNavigate }: { tab: Tab; onNavigate: (tab: Tab) => void }) {
-  return <nav className="tabs viewer-tabs" aria-label="Điều hướng">
+  return <nav className="tabs viewer-tabs" aria-label="Điều hướng chính">
     <TabButton active={tab === 'overview'} onClick={() => onNavigate('overview')} icon={<ReceiptText size={18} />} label="Tổng Quan" />
-    <details className="viewer-detail-navigation" open={tab !== 'overview'}>
-      <summary><span>Xem chi tiết</span><ChevronDown size={16} aria-hidden="true" /></summary>
-      <div className="viewer-detail-links">
-        <TabButton active={tab === 'orders'} onClick={() => onNavigate('orders')} icon={<Package size={18} />} label="Đơn Hàng" />
-        <TabButton active={tab === 'installments'} onClick={() => onNavigate('installments')} icon={<CreditCard size={18} />} label="Trả Góp" />
-        <TabButton active={tab === 'reports'} onClick={() => onNavigate('reports')} icon={<ReceiptText size={18} />} label="Báo Cáo" />
-      </div>
-    </details>
+    <TabButton active={tab === 'orders'} onClick={() => onNavigate('orders')} icon={<Package size={18} />} label="Đơn Hàng" />
+    <TabButton active={tab === 'installments'} onClick={() => onNavigate('installments')} icon={<CreditCard size={18} />} label="Trả Góp" />
   </nav>
 }
 
-function Overview({ outstanding, plans, installmentQrStates, installmentQrNotes, hasPaymentQr, isAdmin, onPay, onPayInstallment, onRetryPlanQr, onNavigate }: { outstanding: number; plans: InstallmentPlanWithQr[]; installmentQrStates: Record<string, InstallmentQrLoadState>; installmentQrNotes: Record<string, InstallmentQrNoteState>; hasPaymentQr: boolean; isAdmin: boolean; onPay: () => void; onPayInstallment: (planId: string) => void; onRetryPlanQr: (planId: string) => Promise<string>; onNavigate: (tab: Tab) => void }) {
+function Overview({ outstanding, plans, installmentQrStates, hasPaymentQr, isAdmin, onPay, onPayInstallment, onNavigate }: { outstanding: number; plans: InstallmentPlanWithQr[]; installmentQrStates: Record<string, InstallmentQrLoadState>; hasPaymentQr: boolean; isAdmin: boolean; onPay: () => void; onPayInstallment: (planId: string) => void; onNavigate: (tab: Tab) => void }) {
   const installmentRemaining = isAdmin ? plans.reduce((total, plan) => total + plan.total_amount - plan.total_paid, 0) : 0
   const currentCycleLabel = billingCycleLabel(today)
   const currentCycle = { label: currentCycleLabel, ...billingCycleRange(currentCycleLabel) }
   if (!isAdmin) {
-    return <section className="content-stack viewer-overview">
-      <DebtSummaryGrid>
-        <DebtSummaryCard
-          title="Dư nợ Shopee"
-          amountLabel={formatVnd(outstanding)}
-          supportingText={outstanding > 0 ? 'Sau các khoản thanh toán và điều chỉnh đã ghi nhận.' : 'Hiện không còn dư nợ Shopee.'}
-          actionLabel="Thanh Toán"
-          actionDisabled={outstanding <= 0 || !hasPaymentQr}
-          actionDisabledReason={!hasPaymentQr ? 'Chưa có ảnh QR thanh toán.' : 'Hiện không có dư nợ cần thanh toán.'}
-          variant="featured"
-          onAction={onPay}
-        />
-        {plans.map((plan) => {
+    return <><MobileOverviewPresentation outstanding={outstanding} plans={plans} installmentQrStates={installmentQrStates} isAdmin={false} onNavigate={onNavigate} onPay={onPay} onPayInstallment={onPayInstallment} hasPaymentQr={hasPaymentQr} /><section className="content-stack viewer-overview desktop-overview">
+      <OverviewHeading />
+      <div className="overview-installments-heading"><h2>Công Nợ Shopee</h2><button type="button" onClick={() => onNavigate('orders')}>Xem Chi Tiết <ChevronRight size={18} /></button></div>
+      <section className="overview-debt-card" aria-label="Công Nợ Shopee"><SenVuonDebtIllustration className="overview-debt-illustration" /><div className="overview-debt-copy"><p>Số Tiền Còn Phải Thanh Toán</p><strong>{formatVnd(outstanding)}</strong><small>{outstanding > 0 ? 'Sau các khoản thanh toán và điều chỉnh đã ghi nhận.' : 'Hiện không còn dư nợ Shopee.'}</small>{outstanding > 0 && !hasPaymentQr && <small id="viewer-payment-qr-unavailable">Admin chưa thiết lập QR thanh toán.</small>}</div><div className="overview-debt-cycle"><span aria-hidden="true"><CalendarDays size={19} /></span><div><small>Kỳ Hiện Tại</small><strong>{cycleDisplay(currentCycle)}</strong></div></div><button className="overview-debt-pay-button" type="button" disabled={outstanding <= 0 || !hasPaymentQr} title={!hasPaymentQr && outstanding > 0 ? 'Admin chưa thiết lập QR thanh toán.' : undefined} onClick={onPay}><QrCode size={17} aria-hidden="true" />Thanh Toán</button></section>
+      <div className="overview-installments-heading"><h2>Tiến Độ Trả Góp</h2><button type="button" onClick={() => onNavigate('installments')}>Xem Chi Tiết <ChevronRight size={18} /></button></div>
+      <section className="overview-installment-grid" aria-label="Tiến Độ Trả Góp">
+        {plans.filter((plan) => plan.total_amount > plan.total_paid).map((plan, index) => {
           const remaining = Math.max(0, plan.total_amount - plan.total_paid)
+          const progress = plan.total_amount > 0 ? Math.min(100, Math.round((plan.total_paid / plan.total_amount) * 100)) : 0
           const qrState = installmentQrStates[plan.id] ?? { status: plan.payment_qr_image_path ? 'error' : 'missing', url: '' }
-          const imageUrl = qrState.url
-          const overageWarning = installmentQrOverageWarning(remaining)
-          const transferNoteLabel = plan.payment_qr_image_path ? qrTransferNoteLabel(installmentQrNotes[plan.id]) : ''
-          const supportingText = remaining === 0
-            ? 'Đã góp đủ.'
-            : qrState.status === 'error'
-              ? 'QR đã được thiết lập nhưng hiện chưa tải được. Hãy thử mở lại để tải ảnh.'
-              : qrState.status === 'loading'
-                ? 'Đang tải ảnh QR…'
-                : imageUrl
-              ? `Số tiền theo QR cố định: ${formatVnd(installmentTransferAmount)}.`
-              : 'Admin chưa thiết lập QR cho khoản này.'
-          return <DebtSummaryCard
-            key={plan.id}
-            title={`Còn trả góp · ${plan.name}`}
-            amountLabel={formatVnd(remaining)}
-            supportingText={[supportingText, transferNoteLabel, overageWarning].filter(Boolean).join(' ')}
-            actionLabel={remaining > 0 && plan.payment_qr_image_path ? (qrState.status === 'error' ? 'Thử tải lại QR' : 'Thanh Toán') : undefined}
-            actionDisabled={remaining === 0 || !plan.payment_qr_image_path || qrState.status === 'loading'}
-            variant="standard"
-            onAction={() => {
-              if (qrState.status === 'error') {
-                void onRetryPlanQr(plan.id).finally(() => onPayInstallment(plan.id))
-                return
-              }
-              onPayInstallment(plan.id)
-            }}
-          />
+          return <article className="overview-installment-card" key={plan.id}>
+            <div className={`overview-product-art overview-product-art-${index % 3}`}><SenVuonProductImage productName={plan.name} /></div>
+      <div className="overview-installment-copy"><div className="overview-installment-heading"><h3>{plan.name}</h3><span>Đang Trả Góp</span>{!isAdmin && <button className="overview-installment-pay-button" type="button" disabled={qrState.status !== 'ready'} title={qrState.status === 'missing' ? 'Admin chưa thiết lập QR cho khoản trả góp này.' : qrState.status === 'error' ? 'QR chưa tải được. Vào Trả Góp để thử tải lại.' : undefined} aria-label={`Mở QR thanh toán ${plan.name}`} onClick={() => onPayInstallment(plan.id)}><QrCode size={16} aria-hidden="true" />Thanh Toán</button>}</div>
+              <p>Tổng Góp {formatVnd(plan.total_amount)}</p>
+              <div className="overview-installment-progress"><div role="progressbar" aria-label={`Đã góp ${plan.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} aria-valuetext={`Đã góp ${formatVnd(plan.total_paid)} trên tổng ${formatVnd(plan.total_amount)}`}><span style={{ width: `${progress}%` }} /></div><strong>{progress}%</strong></div>
+              <small><span>Đã Trả: {formatVnd(plan.total_paid)}</span><span>Còn Lại: {formatVnd(remaining)}</span></small>
+            </div>
+          </article>
         })}
-      </DebtSummaryGrid>
-      {plans.length === 0 && <section className="viewer-empty-installments"><p>Chưa có khoản trả góp nào.</p><button className="secondary-button" type="button" onClick={() => onNavigate('installments')}>Xem Trả Góp</button></section>}
-      <section className="section-card viewer-details-card">
-        <div className="section-heading"><div><p className="overview-cycle-label">Kỳ Hiện Tại</p><h2>{cycleDisplay(currentCycle)}</h2></div></div>
-        <p>Thông tin chi tiết và lịch sử được giữ riêng theo từng mục.</p>
-        <div className="viewer-details-actions" aria-label="Xem chi tiết">
-          <button type="button" onClick={() => onNavigate('orders')}><Package size={17} aria-hidden="true" />Đơn Hàng</button>
-          <button type="button" onClick={() => onNavigate('installments')}><CreditCard size={17} aria-hidden="true" />Trả Góp</button>
-          <button type="button" onClick={() => onNavigate('reports')}><ReceiptText size={17} aria-hidden="true" />Báo Cáo</button>
-        </div>
+        {plans.every((plan) => plan.total_amount <= plan.total_paid) && <p className="overview-installment-empty">{plans.length === 0 ? 'Chưa có khoản trả góp đang theo dõi.' : 'Không còn khoản trả góp cần thanh toán.'}</p>}
       </section>
-    </section>
+    </section></>
   }
-  return <section className="content-stack">
-    <section className="balance-card"><p>Dư nợ Shopee hiện tại</p><strong>{formatVnd(outstanding)}</strong><span>Cập nhật từ các đơn chưa thanh toán</span>{!isAdmin && <button className="light-button" onClick={onPay}><QrCode size={18} />Thanh toán</button>}</section>
-    <section className="metric-grid metric-grid-single"><article className="metric"><span>Còn trả góp</span><strong>{formatVnd(installmentRemaining)}</strong></article></section>
-    <section className="section-card"><div className="section-heading"><div><p className="overview-cycle-label">Kỳ Hiện Tại</p><h2>{cycleDisplay(currentCycle)}</h2></div></div><p>{isAdmin ? 'Thêm đơn hàng hoặc ghi nhận khoản Bé Lin đã trả ở tab Đơn hàng.' : 'Theo dõi các đơn chưa trả và dùng QR khi cần thanh toán.'}</p></section>
+  return <><MobileOverviewPresentation outstanding={outstanding} plans={plans} installmentQrStates={installmentQrStates} isAdmin onNavigate={onNavigate} onPay={onPay} onPayInstallment={onPayInstallment} hasPaymentQr={hasPaymentQr} /><section className="content-stack desktop-overview">
+    <OverviewHeading />
+    <section className="overview-debt-card"><SenVuonDebtIllustration className="overview-debt-illustration" /><div className="overview-debt-icon" aria-hidden="true"><span>S</span></div><div className="overview-debt-copy"><h2>Công Nợ Shopee</h2><p>Số Tiền Còn Phải Thanh Toán</p><strong>{formatVnd(outstanding)}</strong><small>Cập nhật từ các đơn chưa thanh toán</small></div><button type="button" onClick={() => onNavigate('orders')}>Quản Lý Đơn Hàng <ChevronRight size={18} /></button></section>
+    <div className="overview-installments-heading"><h2>Tiến Độ Trả Góp</h2><button type="button" onClick={() => onNavigate('installments')}>Xem Chi Tiết <ChevronRight size={18} /></button></div>
+      <section className="overview-installment-grid" aria-label="Tiến Độ Trả Góp">
+      {plans.filter((plan) => plan.total_amount > plan.total_paid).map((plan, index) => {
+        const remaining = Math.max(0, plan.total_amount - plan.total_paid)
+        const progress = plan.total_amount > 0 ? Math.min(100, Math.round((plan.total_paid / plan.total_amount) * 100)) : 0
+        return <article className="overview-installment-card" key={plan.id}>
+          <div className={`overview-product-art overview-product-art-${index % 3}`}><SenVuonProductImage productName={plan.name} /></div>
+          <div className="overview-installment-copy"><div className="overview-installment-heading"><h3>{plan.name}</h3><span>Đang Trả Góp</span></div>
+            <p>Tổng Góp {formatVnd(plan.total_amount)}</p>
+            <div className="overview-installment-progress"><div role="progressbar" aria-label={`Đã góp ${plan.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} aria-valuetext={`Đã góp ${formatVnd(plan.total_paid)} trên tổng ${formatVnd(plan.total_amount)}`}><span style={{ width: `${progress}%` }} /></div><strong>{progress}%</strong></div>
+            <small><span>Đã Trả: {formatVnd(plan.total_paid)}</span><span>Còn Lại: {formatVnd(remaining)}</span></small>
+          </div>
+        </article>
+      })}
+      {plans.every((plan) => plan.total_amount <= plan.total_paid) && <p className="overview-installment-empty">{plans.length === 0 ? 'Chưa có khoản trả góp đang theo dõi.' : 'Không còn khoản trả góp cần thanh toán.'}</p>}
+    </section>
+    <section className="section-card overview-current-cycle"><div className="overview-cycle-icon" aria-hidden="true"><CalendarDays size={22} /></div><div><p className="overview-cycle-label">Kỳ Hiện Tại</p><h2>{cycleDisplay(currentCycle)}</h2><p>Thêm đơn hàng hoặc ghi nhận khoản Bé Lin đã trả ở Quản Lý Đơn Hàng.</p></div></section>
+  </section></>
+}
+
+function OverviewHeading() {
+  return <header className="overview-page-heading"><h1>Tổng Quan Tài Chính</h1><p>Theo dõi công nợ Shopee &amp; trả góp của bạn</p><LotusWatermark /></header>
+}
+
+function MobileOverviewPresentation({ outstanding, plans, installmentQrStates, isAdmin, onNavigate, onPay, onPayInstallment, hasPaymentQr }: { outstanding: number; plans: InstallmentPlanWithQr[]; installmentQrStates: Record<string, InstallmentQrLoadState>; isAdmin: boolean; onNavigate: (tab: Tab) => void; onPay: () => void; onPayInstallment: (planId: string) => void; hasPaymentQr: boolean }) {
+  const currentCycleLabel = billingCycleLabel(today)
+  const currentCycle = { label: currentCycleLabel, ...billingCycleRange(currentCycleLabel) }
+  const activePlans = plans.filter((plan) => plan.total_amount > plan.total_paid)
+  return <section className="mobile-overview-presentation">
+    <header className="mobile-overview-heading"><h1>Tổng Quan Tài Chính</h1><p>Theo dõi công nợ Shopee &amp; trả góp của bạn</p><LotusWatermark /></header>
+    <div className="mobile-section-heading"><h2>Công Nợ Shopee</h2><button type="button" onClick={() => onNavigate('orders')}>Xem Chi Tiết <ChevronRight size={18} /></button></div>
+    <article className="mobile-shopee-debt-card" aria-label="Công Nợ Shopee và Kỳ Hiện Tại"><div className="mobile-debt-hero"><SenVuonDebtIllustration className="mobile-debt-illustration" /><div className="mobile-debt-card-top"><small>Số Tiền Còn Phải Thanh Toán</small></div><strong className="mobile-debt-amount">{formatVnd(outstanding)}</strong>{!isAdmin && <button type="button" className="mobile-card-action mobile-debt-pay-button" title={!hasPaymentQr && outstanding > 0 ? 'Admin chưa thiết lập QR thanh toán.' : undefined} disabled={outstanding <= 0 || !hasPaymentQr} onClick={onPay}><QrCode size={17} aria-hidden="true" />Thanh Toán</button>}</div><div className="mobile-debt-cycle-row"><div><span>Kỳ Hiện Tại</span><h2>{cycleDisplay(currentCycle)}</h2></div></div></article>
+    <div className="mobile-section-heading"><h2>Tiến Độ Trả Góp</h2><button type="button" onClick={() => onNavigate('installments')}>Xem Chi Tiết <ChevronRight size={18} /></button></div>
+    {activePlans.length ? <div className="mobile-installment-cards">{activePlans.map((plan, index) => { const progress = plan.total_amount > 0 ? Math.min(100, Math.round(plan.total_paid / plan.total_amount * 100)) : 0; const qrState = installmentQrStates[plan.id] ?? { status: plan.payment_qr_image_path ? 'error' : 'missing', url: '' }; return <article className="mobile-installment-card" key={plan.id}><div className={`mobile-product-art mobile-product-art-${index % 3}`}><SenVuonProductImage productName={plan.name} /></div><div className="mobile-installment-copy"><div className="mobile-installment-title"><h3>{plan.name}</h3><span>Đang Trả Góp</span></div><p>{formatVnd(plan.total_amount)} <i>·</i> Còn Lại {formatVnd(Math.max(0, plan.total_amount - plan.total_paid))}</p><div className="mobile-installment-progress"><div className="mobile-progress-track" role="progressbar" aria-label={`Đã góp ${plan.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} aria-valuetext={`Đã góp ${formatVnd(plan.total_paid)} trên tổng ${formatVnd(plan.total_amount)}`}><span style={{ width: `${progress}%` }} /></div><strong>{progress}%</strong></div><small>Đã Trả: {formatVnd(plan.total_paid)}</small>{!isAdmin && <button className="overview-installment-pay-button" type="button" disabled={qrState.status !== 'ready'} title={qrState.status === 'missing' ? 'Admin chưa thiết lập QR cho khoản trả góp này.' : qrState.status === 'error' ? 'QR chưa tải được. Vào Trả Góp để thử tải lại.' : undefined} aria-label={`Mở QR thanh toán ${plan.name}`} onClick={() => onPayInstallment(plan.id)}><QrCode size={16} aria-hidden="true" />Thanh Toán</button>}</div></article> })}</div> : <div className="mobile-no-installments">Chưa có khoản trả góp đang theo dõi.</div>}
   </section>
 }
+
+function LotusWatermark() { return <SenVuonLotusArt className="mobile-lotus-watermark" /> }
 
 function OrderSortIcon({ active, direction }: { active: boolean; direction: OrderSortDirection }) {
   if (!active) return <ArrowUpDown size={14} aria-hidden="true" />
@@ -871,6 +1187,75 @@ function orderDescriptionLines(description: string) {
   chunks.push(flat.slice(start).trim())
   const reliable = chunks.length > 1 && chunks.every((chunk) => /Phân loại hàng:/i.test(chunk) && /\bx\d+$/i.test(chunk))
   return reliable ? chunks : [flat]
+}
+
+function parseLegacyOrderItemLine(line: string) {
+  const withVariant = line.match(/^(.*?)\s+Phân loại hàng:\s*(.*?)\s+x(\d+)$/i)
+  const nameWithVariant = withVariant?.[1]?.trim()
+  const variant = withVariant?.[2]?.trim()
+  const variantQuantity = withVariant?.[3]
+  if (nameWithVariant && variant && variantQuantity) return { name: nameWithVariant, variant, quantity: variantQuantity }
+
+  const withoutVariant = line.match(/^(.*?)\s+x(\d+)$/i)
+  const name = withoutVariant?.[1]?.trim()
+  const quantity = withoutVariant?.[2]
+  if (!name || !quantity) return null
+  return { name, variant: '', quantity }
+}
+
+function OrderDescriptionList({ lines }: { lines: string[] }) {
+  return <div className="order-item-lines">{lines.map((line, index) => {
+    const item = parseLegacyOrderItemLine(line)
+    return item
+      ? <span className="order-description-item" key={`${index}-${line}`}>
+        <strong>{item.name}</strong>
+        <span className="order-item-snapshot-meta">{item.variant && <span>Loại: {item.variant}</span>}<span>SL: {item.quantity}</span></span>
+      </span>
+      : <span key={`${index}-${line}`}>{line}</span>
+  })}</div>
+}
+
+const shopeeProductImageHost = 'down-vn.img.susercontent.com'
+
+function safeShopeeProductImageUrl(value?: string | null): string | null {
+  if (!value) return null
+  try {
+    const url = new URL(value)
+    if (url.protocol !== 'https:' || url.hostname !== shopeeProductImageHost || url.port || url.username || url.password || url.search || url.hash) return null
+    return url.href
+  } catch {
+    return null
+  }
+}
+
+function showOrderItemImageFallback(event: React.SyntheticEvent<HTMLImageElement>) {
+  event.currentTarget.hidden = true
+  const placeholder = event.currentTarget.nextElementSibling as HTMLElement | null
+  if (placeholder) placeholder.hidden = false
+}
+
+function OrderItemThumbnail({ name, imageUrl }: { name: string; imageUrl?: string | null }) {
+  const safeUrl = safeShopeeProductImageUrl(imageUrl)
+
+  return <span className="order-item-thumbnail">
+    {safeUrl && <img src={safeUrl} alt={`Ảnh sản phẩm: ${name}`} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={showOrderItemImageFallback} />}
+    <span className="order-item-thumbnail-placeholder" aria-hidden="true" hidden={Boolean(safeUrl)}><SenVuonProductImage /></span>
+  </span>
+}
+
+function OrderItemSnapshotList({ items }: { items: OrderItemSnapshot['items'] }) {
+  return <ul className="order-item-snapshot-lines" aria-label="Chi tiết sản phẩm">
+    {items.map((item, index) => <li key={`${index}-${item.name}`}>
+      <OrderItemThumbnail name={item.name} imageUrl={'image_url' in item ? item.image_url : undefined} />
+      <span className="order-item-snapshot-copy">
+        <strong>{item.name}</strong>
+        <span className="order-item-snapshot-meta">
+          {item.variant && <span>Loại: {item.variant}</span>}
+          <span>SL: {item.quantity}</span>
+        </span>
+      </span>
+    </li>)}
+  </ul>
 }
 
 function shortenOrderDescription(description: string, maxLength = 88) {
@@ -913,7 +1298,7 @@ function positionOrdersFilterMenu(filter: HTMLDetailsElement) {
   menu.style.transformOrigin = 'top left'
 }
 
-function OrdersPanel({ orders, allocations, cycles, isAdmin, onUpdated, onCreateConfirmed }: { orders: Order[]; allocations: OrderPaymentAllocation[]; cycles: { id: string; label: string; starts_on: string; ends_on: string; status?: 'open' | 'closed' }[]; isAdmin: boolean; onUpdated: () => Promise<void>; onCreateConfirmed: (order: Order, cycle: { id: string; label: string; starts_on: string; ends_on: string; status: 'open' }) => void }) {
+function OrdersPanel({ orders, allocations, cycles, isAdmin, hasPaymentQr, onPay, onUpdated, onCreateConfirmed }: { orders: Order[]; allocations: OrderPaymentAllocation[]; cycles: { id: string; label: string; starts_on: string; ends_on: string; status?: 'open' | 'closed' }[]; isAdmin: boolean; hasPaymentQr: boolean; onPay: () => void; onUpdated: () => Promise<void>; onCreateConfirmed: (order: Order, cycle: { id: string; label: string; starts_on: string; ends_on: string; status: 'open' }) => void }) {
   const filterControlsRef = useRef<HTMLDivElement>(null)
   const searchFormRef = useRef<HTMLFormElement>(null)
   const [pendingOrderAction, setPendingOrderAction] = useState<{ type: 'delete' | 'restore' | 'cancel'; order: Order } | null>(null)
@@ -1006,10 +1391,10 @@ function OrdersPanel({ orders, allocations, cycles, isAdmin, onUpdated, onCreate
     ? cycles.find((cycle) => cycle.id === appliedCycles[0])
     : undefined
   const appliedCycleContext = !appliedCycles?.length
-    ? 'Tất cả kỳ'
+    ? 'Tất Cả Kỳ'
     : selectedAppliedCycle
       ? cycleDisplay(selectedAppliedCycle)
-      : `${appliedCycles.length} kỳ đã chọn`
+      : `${appliedCycles.length} Kỳ Đã Chọn`
   const cycleStartById = new Map(cycles.map((cycle) => [cycle.id, cycle.starts_on]))
   const sortedOrders = sortOrders(filteredOrders, sortKey, sortDirection, cycleStartById)
   const searchSuggestions = useMemo(() => {
@@ -1074,9 +1459,28 @@ function OrdersPanel({ orders, allocations, cycles, isAdmin, onUpdated, onCreate
     }
     setToast({ message: 'Vừa thêm 1 đơn hàng mới', tone: 'success' })
   }
-  const showCreateFailureToast = () => {
+  const handleDuplicateOrder = async (existingOrder: Pick<Order, 'id' | 'placed_at' | 'description' | 'billing_cycle_id'>) => {
+    setSearchInput(existingOrder.description)
+    setAppliedSearch(existingOrder.description)
+    setSearchSuggestionsOpen(false)
+    setActiveSearchSuggestion(-1)
+    const cycleSelection = existingOrder.billing_cycle_id ? [existingOrder.billing_cycle_id] : null
+    setPendingCycles(cycleSelection)
+    setAppliedCycles(cycleSelection)
+    setPendingStatuses(null)
+    setAppliedStatuses(null)
+    setRecentlyCreatedOrderId(existingOrder.id)
     setShowNew(false)
-    setToast({ message: 'Thêm đơn hàng không thành công, vui lòng thử lại.', tone: 'error' })
+    try {
+      await onUpdated()
+    } catch {
+      // Duplicate detection is confirmed; a refresh failure must not invite another insert attempt.
+    }
+    setToast({ message: `Đơn hàng “${existingOrder.description}” ngày ${formatDate(existingOrder.placed_at)} đã tồn tại. Đã chuyển đến đơn hàng hiện có.`, tone: 'success' })
+  }
+  const showCreateFailureToast = (message = 'Thêm đơn hàng không thành công, vui lòng thử lại.') => {
+    setShowNew(false)
+    setToast({ message, tone: 'error' })
   }
   const markPaid = async () => {
     if (!supabase || selectedOrders.length === 0) return
@@ -1132,7 +1536,7 @@ function OrdersPanel({ orders, allocations, cycles, isAdmin, onUpdated, onCreate
   }
 
   return <section className="content-stack">
-    <div className="page-heading orders-page-heading"><div><h2>Đơn Hàng</h2></div></div>
+    <div className="page-heading orders-page-heading"><div><h2>Quản Lý Đơn Hàng</h2><p className="orders-page-description">Theo dõi đơn đã giao, thanh toán và lịch sử theo kỳ.</p></div></div>
     <section className="order-tools">
       <form className="order-search" role="search" ref={searchFormRef} onSubmit={(event) => { event.preventDefault(); setAppliedSearch(searchInput.trim()); setSearchSuggestionsOpen(false); setActiveSearchSuggestion(-1) }}>
         <input aria-label="Tìm Kiếm Đơn Hàng" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded={searchSuggestionsOpen && searchSuggestions.length > 0} aria-controls={searchSuggestionsOpen && searchSuggestions.length > 0 ? 'order-search-suggestions' : undefined} aria-activedescendant={activeSearchSuggestion >= 0 ? `order-search-suggestion-${activeSearchSuggestion}` : undefined} placeholder="Tìm Kiếm Đơn Hàng" value={searchInput} onFocus={() => { if (searchSuggestions.length) setSearchSuggestionsOpen(true) }} onChange={(event) => { setSearchInput(event.target.value); setSearchSuggestionsOpen(true); setActiveSearchSuggestion(-1) }} onKeyDown={(event) => {
@@ -1173,23 +1577,21 @@ function OrdersPanel({ orders, allocations, cycles, isAdmin, onUpdated, onCreate
     </section>
     <section className="cycle-payment-summary" aria-label="Tổng thanh toán theo kỳ">
       <div className="cycle-payment-summary-context">
-        <span>Tổng theo kỳ áp dụng</span>
         <strong>{appliedCycleContext}</strong>
-        <small>Tính độc lập với nội dung tìm kiếm và trạng thái đang hiển thị.</small>
       </div>
       <div className="cycle-payment-summary-metrics">
         <article className="cycle-payment-metric">
           <span>Tổng Đã Thanh Toán</span>
           <strong>{formatVnd(cyclePaymentSummary.paidAmount)}</strong>
         </article>
-        <article className="cycle-payment-metric">
+        <article className="cycle-payment-metric cycle-payment-unpaid">
           <span>Tổng Chưa Thanh Toán</span>
-          <strong>{formatVnd(cyclePaymentSummary.unpaidAmount)}</strong>
+          <div className="cycle-payment-unpaid-row"><strong>{formatVnd(cyclePaymentSummary.unpaidAmount)}</strong>{!isAdmin && <button className="primary-button compact" type="button" disabled={cyclePaymentSummary.unpaidAmount <= 0 || !hasPaymentQr} aria-label="Mở QR thanh toán công nợ Shopee" title={!hasPaymentQr ? 'Admin chưa thiết lập QR thanh toán.' : undefined} onClick={onPay}><QrCode size={16} aria-hidden="true" />Thanh Toán</button>}</div>
         </article>
       </div>
     </section>
     {isAdmin && selectedOrders.length > 0 && <section className="selection-bar"><span>Chọn {selectedOrders.length} Đơn · tổng {formatVnd(selectedAmount)}</span><button className="primary-button compact" disabled={busy} onClick={() => setShowPaymentConfirm(true)}><CheckCircle2 size={17} />Ghi Nhận Đã Thanh Toán</button></section>}
-    <section className="list-card orders-list">
+    <section className={`list-card orders-list${isAdmin ? '' : ' viewer-orders-list'}`}>
       {orders.length === 0 ? <p className="empty-state">Chưa Có Đơn Hàng.</p> : filteredOrders.length === 0 ? <p className="empty-state">Không Tìm Thấy Đơn Hàng Phù Hợp.</p> : <div className="orders-table-scroll"><table className="orders-table">
         <thead><tr>
           <th className="selection-heading"><span className="sr-only">Chọn</span></th>
@@ -1211,15 +1613,17 @@ function OrdersPanel({ orders, allocations, cycles, isAdmin, onUpdated, onCreate
           return <tr id={order.id === recentlyCreatedOrderId ? 'recently-created-order' : undefined} className={`order-row ${state === 'deleted' ? 'is-deleted' : ''} ${state === 'paid' ? 'is-paid' : ''} ${order.id === recentlyCreatedOrderId ? 'is-newly-created' : ''}`} key={order.id}>
             <td className="selection-cell">{isAdmin && state === 'unpaid' && !closed && <input aria-label={`Chọn ${order.description}`} type="checkbox" checked={selected.includes(order.id)} onChange={() => toggleOrder(order.id)} />}</td>
             <td data-label="Ngày">{formatDate(order.placed_at)}</td>
-            <td data-label="Đơn Hàng"><div className="order-item-lines">{itemLines.map((line, index) => <span key={`${index}-${line}`}>{line}</span>)}</div></td>
-            <td className="amount-cell" data-label="Số Tiền"><strong>{formatVnd(order.amount)}</strong>{allocated > 0 && state !== 'deleted' && <small>Còn {formatVnd(remainingFor(order))}</small>}</td>
+            <td data-label="Đơn Hàng">{order.item_snapshot?.items?.length
+              ? <OrderItemSnapshotList items={order.item_snapshot.items} />
+              : <OrderDescriptionList lines={itemLines} />}</td>
+            <td className="amount-cell" data-label="Số Tiền"><strong>{formatVnd(order.amount)}</strong>{allocated > 0 && state !== 'deleted' && remainingFor(order) > 0 && <small>Còn {formatVnd(remainingFor(order))}</small>}</td>
             <td data-label="Kỳ">{cycle ? `${cycle}${closed ? ' · Đã Khóa' : ''}` : 'Chưa Xác Định'}</td>
             <td className="status-cell" data-label="Trạng Thái"><span className={`order-status ${state}`}>{statusLabels[state]}</span></td>
             {isAdmin && <td data-label="Hành Động"><div className="order-actions">
               {isAdmin && <a className={`icon-button ${orderUrl ? '' : 'disabled-action'}`} href={orderUrl ?? undefined} target="_blank" rel="noopener noreferrer" aria-label={orderUrl ? 'Xem Đơn Trên Shopee' : 'Chưa Có Mã Đơn Shopee'} title={orderUrl ? 'Xem Đơn Trên Shopee' : 'Chưa Có Mã Đơn Shopee'} aria-disabled={!orderUrl} onClick={(event) => { if (!orderUrl) event.preventDefault() }}><Eye size={18} /></a>}
               {isAdmin && state === 'deleted' && <button className={`icon-button ${closed ? 'disabled-action' : ''}`} type="button" aria-label="Khôi Phục Đơn" title={closed ? 'Mở khóa kỳ để khôi phục' : 'Khôi Phục Đơn'} disabled={closed} onClick={() => void restoreOrder(order)}><RotateCcw size={18} /></button>}
               {isAdmin && state !== 'deleted' && state !== 'cancelled' && !closed && <>
-                <button className={`icon-button ${state === 'paid' ? 'disabled-action' : ''}`} type="button" aria-label="Sửa Đơn" title={state === 'paid' ? 'Đơn đã thanh toán không thể chỉnh sửa' : 'Sửa Đơn'} disabled={state === 'paid'} onClick={() => setEditing(order)}><Pencil size={18} /></button>
+                {state !== 'paid' && <button className="icon-button" type="button" aria-label="Sửa Đơn" title="Sửa Đơn" onClick={() => setEditing(order)}><Pencil size={18} /></button>}
                 {state !== 'paid' && (canSoftDelete ? <button className="icon-button" type="button" aria-label="Xóa Đơn" title="Xóa Đơn" onClick={() => void softDeleteOrder(order)}><Trash2 size={18} /></button> : <button className="icon-button" type="button" aria-label="Hủy Đơn" title="Chỉ hủy khi Shopee dừng đơn trước khi hoàn tất; nhập tiền đã hoàn nếu có." onClick={() => void cancelOrder(order)}><CircleX size={18} /></button>)}
               </>}
             </div></td>}
@@ -1227,7 +1631,7 @@ function OrdersPanel({ orders, allocations, cycles, isAdmin, onUpdated, onCreate
         })}</tbody>
       </table></div>}
     </section>
-    {showNew && <OrderDialog onClose={() => setShowNew(false)} onCreateFailure={showCreateFailureToast} onSaved={async (savedOrder, cycle) => { if (savedOrder && cycle) await handleCreatedOrder(savedOrder, cycle) }} />}{editing && <OrderDialog order={editing} lockFinancialFields={allocatedFor(editing) > 0 || editing.status === 'paid'} onClose={() => setEditing(null)} onSaved={async () => { await onUpdated() }} />}
+    {showNew && <OrderDialog onClose={() => setShowNew(false)} onCreateFailure={showCreateFailureToast} onDuplicateOrder={handleDuplicateOrder} onSaved={async (savedOrder, cycle) => { if (savedOrder && cycle) await handleCreatedOrder(savedOrder, cycle) }} />}{editing && <OrderDialog order={editing} lockFinancialFields={allocatedFor(editing) > 0 || editing.status === 'paid'} onClose={() => setEditing(null)} onSaved={async () => { await onUpdated() }} />}
     {showPaymentConfirm && <Dialog title="Xác Nhận Thanh Toán" onClose={() => setShowPaymentConfirm(false)}><div className="form-stack"><p>Xác nhận đã nhận đủ tiền thanh toán cho các đơn đã chọn?</p><div className="payment-confirmation-summary"><span>Số Đơn</span><strong>{selectedOrders.length}</strong><span>Tổng Thanh Toán</span><strong>{formatVnd(selectedAmount)}</strong></div><div className="dialog-actions"><button className="secondary-button" type="button" onClick={() => setShowPaymentConfirm(false)}>Hủy</button><button className="primary-button" type="button" disabled={busy} onClick={() => void markPaid()}>{busy ? 'Đang Ghi Nhận…' : 'Xác Nhận Thanh Toán'}</button></div></div></Dialog>}
     {pendingOrderAction?.type === 'delete' && <Dialog title="Xóa Đơn Hàng" onClose={() => setPendingOrderAction(null)}><div className="form-stack"><p>Đánh dấu đơn “{pendingOrderAction.order.description}” là Đã Xóa? Đơn vẫn được lưu và có thể khôi phục.</p><div className="dialog-actions"><button className="secondary-button" type="button" onClick={() => setPendingOrderAction(null)}>Hủy</button><button className="primary-button" type="button" disabled={busy} onClick={() => void confirmSoftDelete()}>Xác Nhận Xóa</button></div></div></Dialog>}
     {pendingOrderAction?.type === 'restore' && <Dialog title="Khôi Phục Đơn Hàng" className="restore-order-dialog" closeIcon onClose={() => setPendingOrderAction(null)}><div className="restore-order-confirmation"><p className="restore-order-message">Khôi phục đơn hàng này về danh sách?</p><div className="restore-order-preview"><span className="restore-order-preview-label">Đơn Hàng</span><p title={pendingOrderAction.order.description}>{pendingOrderAction.order.description}</p></div><p className="restore-order-impact">Đơn sẽ xuất hiện lại với trạng thái Chưa Thanh Toán.</p><div className="restore-order-actions"><button className="secondary-button" type="button" onClick={() => setPendingOrderAction(null)}>Hủy</button><button className="primary-button" type="button" disabled={busy} onClick={() => void confirmRestore()}>{busy ? 'Đang Khôi Phục…' : 'Khôi Phục Đơn'}</button></div></div></Dialog>}
@@ -1237,70 +1641,463 @@ function OrdersPanel({ orders, allocations, cycles, isAdmin, onUpdated, onCreate
   </section>
 }
 
-function OrderDialog({ order, lockFinancialFields = false, onClose, onSaved, onCreateFailure }: { order?: Order; lockFinancialFields?: boolean; onClose: () => void; onSaved: (savedOrder?: Order, cycle?: { id: string; label: string; starts_on: string; ends_on: string; status: 'open' }) => Promise<void> | void; onCreateFailure?: () => void }) {
+function OrderDialog({ order, lockFinancialFields = false, onClose, onSaved, onCreateFailure, onDuplicateOrder }: { order?: Order; lockFinancialFields?: boolean; onClose: () => void; onSaved: (savedOrder?: Order, cycle?: { id: string; label: string; starts_on: string; ends_on: string; status: 'open' }) => Promise<void> | void; onCreateFailure?: (message?: string) => void; onDuplicateOrder?: (order: Pick<Order, 'id' | 'placed_at' | 'description' | 'billing_cycle_id'>) => Promise<void> | void }) {
+  const [pendingKeyRecovery, setPendingKeyRecovery] = useState<string | null>(() => order ? null : readPendingAddOrderIdempotencyKey())
+  const [pendingOrdersChecked, setPendingOrdersChecked] = useState(false)
+  const idempotencyKeyRef = useRef<{ key: string; payloadFingerprint: string | null } | null>(null)
+  if (!order && !idempotencyKeyRef.current) idempotencyKeyRef.current = { key: pendingKeyRecovery ?? createOrderIdempotencyKey(), payloadFingerprint: null }
   const [description, setDescription] = useState(order?.description ?? '')
   const [shopeeOrderUrl, setShopeeOrderUrl] = useState(order?.shopee_order_url ?? '')
   const [amount, setAmount] = useState(order ? String(order.amount) : '')
   const [placedAt, setPlacedAt] = useState(order?.placed_at ?? today)
+  const [itemDrafts, setItemDrafts] = useState<Array<{ name: string; variant: string; quantity: string; image_url?: string }>>(() => order ? [] : [{ name: '', variant: '', quantity: '1' }])
+  const [screenshotOcrState, setScreenshotOcrState] = useState<'idle' | 'running' | 'complete' | 'error'>('idle')
+  const [screenshotOcrProgress, setScreenshotOcrProgress] = useState(0)
+  const [screenshotOcrMessage, setScreenshotOcrMessage] = useState('')
+  const [screenshotOcrText, setScreenshotOcrText] = useState('')
+  const [deliveryConfirmed, setDeliveryConfirmed] = useState(false)
+  const [screenshotOcrReview, setScreenshotOcrReview] = useState('')
+  const screenshotOcrRunRef = useRef(0)
+  const screenshotOcrWorkerRef = useRef<LocalOcrWorkerHandle | null>(null)
+  const screenshotOcrAbortRef = useRef<AbortController | null>(null)
+  const screenshotObjectUrlRef = useRef<string | null>(null)
+  const descriptionTouchedRef = useRef(false)
+  const deliveryDateTouchedRef = useRef(false)
+  const amountTouchedRef = useRef(false)
+  const itemDraftTouchedRef = useRef(false)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
-  const failCreate = () => {
-    if (order) setError('Không lưu được đơn hàng. Hãy kiểm tra dữ liệu và thử lại.')
+  const [uncertainSubmission, setUncertainSubmission] = useState(false)
+  const handleDialogClose = () => {
+    if (saving || uncertainSubmission) {
+      setError(saving
+        ? 'Đang gửi yêu cầu lưu. Hãy chờ kết quả trước khi đóng hộp thoại.'
+        : 'Chưa xác định được kết quả lần lưu. Hãy giữ hộp thoại và bấm Lưu lại để đối chiếu bằng cùng một mã yêu cầu.')
+      return
+    }
+    onClose()
+  }
+  const resolvePendingKey = (resolution: 'order-found' | 'order-not-found') => {
+    if (!pendingKeyRecovery || !pendingOrdersChecked) return
+    clearPendingAddOrderIdempotencyKey(pendingKeyRecovery)
+    setPendingKeyRecovery(null)
+    setPendingOrdersChecked(false)
+    if (resolution === 'order-found') {
+      onClose()
+      return
+    }
+    idempotencyKeyRef.current = { key: createOrderIdempotencyKey(), payloadFingerprint: null }
+    setError('Yêu cầu cũ đã được gỡ sau khi kiểm tra danh sách. Hãy rà soát thông tin trước khi lưu yêu cầu mới.')
+  }
+  useEffect(() => () => {
+    screenshotOcrRunRef.current += 1
+    screenshotOcrAbortRef.current?.abort()
+    const worker = screenshotOcrWorkerRef.current
+    screenshotOcrWorkerRef.current = null
+    const objectUrl = screenshotObjectUrlRef.current
+    screenshotObjectUrlRef.current = null
+    const revokeObjectUrl = () => { if (objectUrl) URL.revokeObjectURL(objectUrl) }
+    if (worker) void worker.terminate().catch(() => undefined).finally(revokeObjectUrl)
+    else revokeObjectUrl()
+  }, [])
+
+  const cancelScreenshotOcr = () => {
+    screenshotOcrRunRef.current += 1
+    screenshotOcrAbortRef.current?.abort()
+    screenshotOcrAbortRef.current = null
+    const worker = screenshotOcrWorkerRef.current
+    screenshotOcrWorkerRef.current = null
+    const objectUrl = screenshotObjectUrlRef.current
+    screenshotObjectUrlRef.current = null
+    const revokeObjectUrl = () => { if (objectUrl) URL.revokeObjectURL(objectUrl) }
+    if (worker) void worker.terminate().catch(() => undefined).finally(revokeObjectUrl)
+    else revokeObjectUrl()
+    setScreenshotOcrState('idle')
+    setScreenshotOcrProgress(0)
+    setScreenshotOcrMessage('')
+    setScreenshotOcrText('')
+    setDeliveryConfirmed(false)
+    setScreenshotOcrReview('')
+  }
+
+  const readScreenshotLocally = async (file: File) => {
+    setScreenshotOcrText('')
+    setScreenshotOcrProgress(0)
+    setScreenshotOcrMessage('')
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setScreenshotOcrState('error')
+      setScreenshotOcrMessage('Chọn ảnh PNG, JPG hoặc WebP để đọc.')
+      return
+    }
+    if (file.size <= 0 || file.size > 10 * 1024 * 1024) {
+      setScreenshotOcrState('error')
+      setScreenshotOcrMessage('Ảnh phải nhỏ hơn hoặc bằng 10 MB.')
+      return
+    }
+
+    const runId = ++screenshotOcrRunRef.current
+    const objectUrl = URL.createObjectURL(file)
+    screenshotObjectUrlRef.current = objectUrl
+    setScreenshotOcrState('running')
+    setScreenshotOcrProgress(0.02)
+    setScreenshotOcrMessage('Đang tải dữ liệu tiếng Việt từ ứng dụng…')
+    setScreenshotOcrText('')
+    setError('')
+    const abortController = new AbortController()
+    screenshotOcrAbortRef.current = abortController
+    let worker: LocalOcrWorkerHandle | null = null
+    let recognizedTextForUi = ''
+
+    try {
+      const languagePathUrl = new URL(`${import.meta.env.BASE_URL}ocr`, window.location.origin)
+      if (languagePathUrl.origin !== window.location.origin) throw new Error('Unexpected OCR asset origin')
+      setScreenshotOcrMessage('Đang khởi tạo OCR cục bộ…')
+      const tesseract = await import('tesseract.js')
+      if (abortController.signal.aborted || runId !== screenshotOcrRunRef.current) return
+      const workerUrl = new URL(ocrWorkerAssetUrl, window.location.origin)
+      const coreUrl = new URL(ocrCoreAssetUrl, window.location.origin)
+      if (workerUrl.origin !== window.location.origin || coreUrl.origin !== window.location.origin) throw new Error('Unexpected OCR asset origin')
+      if (abortController.signal.aborted || runId !== screenshotOcrRunRef.current) return
+
+      let workerInitializationStopped = false
+      let rejectWorkerInitialization: ((reason: Error) => void) | null = null
+      const spawnedWorkers: Worker[] = []
+      const workerInitializationStoppedPromise = new Promise<never>((_resolve, reject) => {
+        rejectWorkerInitialization = reject
+      })
+      const stopWorkerInitialization = (message: string) => {
+        if (workerInitializationStopped) return
+        workerInitializationStopped = true
+        spawnedWorkers.forEach((spawnedWorker) => spawnedWorker.terminate())
+        rejectWorkerInitialization?.(new Error(message))
+      }
+      const abortWorkerInitialization = () => stopWorkerInitialization('OCR initialization was cancelled')
+      abortController.signal.addEventListener('abort', abortWorkerInitialization, { once: true })
+      const workerInitializationTimeout = window.setTimeout(() => {
+        stopWorkerInitialization('OCR initialization timed out')
+      }, 45_000)
+
+      let createdWorker: LocalOcrWorkerHandle
+      try {
+        if (abortController.signal.aborted || runId !== screenshotOcrRunRef.current) return
+        const originalWorkerConstructor = window.Worker
+        const workerConstructorDescriptor = Object.getOwnPropertyDescriptor(window, 'Worker')
+        if (!workerConstructorDescriptor?.configurable) throw new Error('Unable to safely capture OCR worker')
+        const trackingWorkerConstructor = new Proxy(originalWorkerConstructor, {
+          construct(target, args) {
+            const spawnedWorker = Reflect.construct(target, args, target) as Worker
+            spawnedWorkers.push(spawnedWorker)
+            return spawnedWorker
+          },
+        })
+        let workerInitializationPromise: Promise<LocalOcrWorkerHandle>
+        const workerOptions = {
+          workerPath: workerUrl.href,
+          corePath: coreUrl.href,
+          langPath: languagePathUrl.href,
+          workerBlobURL: false,
+          cacheMethod: 'none' as const,
+          gzip: true,
+          logger: (progress: { status: string; progress: number }) => {
+            if (runId !== screenshotOcrRunRef.current) return
+            const ratio = Number.isFinite(progress.progress) ? Math.max(0, Math.min(1, progress.progress)) : 0
+            setScreenshotOcrProgress((current) => Math.max(current, ratio))
+            const statusLabels: Record<string, string> = {
+              'loading tesseract core': 'Đang nạp bộ máy OCR cục bộ…',
+              'loading language traineddata': 'Đang nạp dữ liệu tiếng Việt…',
+              'initializing api': 'Đang chuẩn bị nhận dạng…',
+              'recognizing text': 'Đang đọc chữ trong ảnh…',
+            }
+            setScreenshotOcrMessage(statusLabels[progress.status] ?? 'Đang xử lý ảnh cục bộ…')
+          },
+          errorHandler: () => stopWorkerInitialization('OCR worker initialization failed'),
+        }
+
+        try {
+          window.Worker = trackingWorkerConstructor
+          workerInitializationPromise = tesseract.createWorker('vie', tesseract.OEM.LSTM_ONLY, workerOptions)
+          if (spawnedWorkers.length === 0) {
+            stopWorkerInitialization('Tesseract worker was not created synchronously')
+            throw new Error('Unable to capture OCR worker')
+          }
+        } catch (initializationError) {
+          stopWorkerInitialization('OCR worker initialization failed')
+          throw initializationError
+        } finally {
+          window.Worker = originalWorkerConstructor
+        }
+
+        void workerInitializationPromise.then((lateWorker) => {
+          if (workerInitializationStopped || runId !== screenshotOcrRunRef.current) {
+            void lateWorker.terminate().catch(() => undefined)
+          }
+        }).catch(() => undefined)
+        createdWorker = await Promise.race([workerInitializationPromise, workerInitializationStoppedPromise])
+      } finally {
+        window.clearTimeout(workerInitializationTimeout)
+        abortController.signal.removeEventListener('abort', abortWorkerInitialization)
+      }
+      worker = createdWorker
+      if (runId !== screenshotOcrRunRef.current) return
+      screenshotOcrWorkerRef.current = worker
+      const result = await worker.recognize(objectUrl)
+      if (runId !== screenshotOcrRunRef.current) return
+      const recognizedText = result.data.text.trim()
+      if (!recognizedText) {
+        setScreenshotOcrState('error')
+        setScreenshotOcrMessage('Không đọc được chữ rõ ràng. Hãy thử ảnh rõ hơn hoặc nhập thủ công.')
+        return
+      }
+      setScreenshotOcrText(recognizedText)
+      const mapping = mapShopeeOrderOcrText(recognizedText)
+      const suggested: string[] = []
+      const needsManualReview: string[] = []
+      if (!descriptionTouchedRef.current) {
+        setDescription(mapping.description ?? '')
+        if (mapping.description) suggested.push('mô tả/sản phẩm')
+        else needsManualReview.push('mô tả/sản phẩm')
+      }
+      if (!deliveryDateTouchedRef.current) {
+        setPlacedAt(mapping.deliveryDate ?? '')
+        if (mapping.deliveryDate) suggested.push('ngày giao')
+        else needsManualReview.push(mapping.ambiguous.deliveryDate ? 'ngày giao (có ngày mâu thuẫn)' : 'ngày giao (không có nhãn giao/nhận rõ ràng)')
+      }
+      if (!amountTouchedRef.current) {
+        setAmount(mapping.payableAmountVnd === null ? '' : String(mapping.payableAmountVnd))
+        if (mapping.payableAmountVnd !== null) suggested.push('tổng thanh toán')
+        else needsManualReview.push(mapping.ambiguous.payableAmountVnd ? 'tổng thanh toán (có nhiều số tiền khác nhau)' : 'tổng thanh toán cuối cùng')
+      }
+      if (!itemDraftTouchedRef.current) {
+        if (mapping.items?.length) {
+          setItemDrafts(mapping.items.map((item) => ({ name: item.name, variant: item.variant ?? '', quantity: String(item.quantity) })))
+          suggested.push('chi tiết sản phẩm')
+        } else {
+          setItemDrafts([{ name: '', variant: '', quantity: '1' }])
+          needsManualReview.push(mapping.ambiguous.items ? 'chi tiết sản phẩm (thiếu hoặc mâu thuẫn dữ liệu)' : 'chi tiết sản phẩm (không có nhãn rõ ràng)')
+        }
+      }
+      setScreenshotOcrReview([
+        suggested.length ? `Gợi ý cần đối chiếu và có thể sửa: ${suggested.join(', ')}.` : '',
+        needsManualReview.length ? `Cần tự nhập/đối chiếu: ${needsManualReview.join(', ')}.` : '',
+        'Ảnh chụp không chứng minh đơn đã giao thành công. Hãy tự xác nhận đã nhận hàng trước khi lưu.',
+      ].filter(Boolean).join(' '))
+      setScreenshotOcrProgress(1)
+      setScreenshotOcrMessage('Đã nhận dạng chữ. Đang dọn dữ liệu OCR tạm thời…')
+      recognizedTextForUi = recognizedText
+    } catch {
+      if (runId === screenshotOcrRunRef.current) {
+        setScreenshotOcrState('error')
+        setScreenshotOcrMessage('Không thể đọc ảnh. Hãy thử ảnh khác hoặc nhập thủ công.')
+      }
+    } finally {
+      if (screenshotOcrAbortRef.current === abortController) screenshotOcrAbortRef.current = null
+      if (screenshotOcrWorkerRef.current === worker) screenshotOcrWorkerRef.current = null
+      if (worker) await worker.terminate().catch(() => undefined)
+      if (screenshotObjectUrlRef.current === objectUrl) screenshotObjectUrlRef.current = null
+      URL.revokeObjectURL(objectUrl)
+      if (runId === screenshotOcrRunRef.current && recognizedTextForUi) {
+        setScreenshotOcrState('complete')
+        setScreenshotOcrMessage('Đã tạo nháp từ OCR trên thiết bị. Kiểm tra và sửa mọi gợi ý trước khi lưu.')
+      }
+    }
+  }
+
+  const selectScreenshot = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0]
+    event.currentTarget.value = ''
+    cancelScreenshotOcr()
+    if (file) {
+      if (!descriptionTouchedRef.current) setDescription('')
+      if (!deliveryDateTouchedRef.current) setPlacedAt('')
+      if (!amountTouchedRef.current) setAmount('')
+      if (!itemDraftTouchedRef.current) {
+        setItemDrafts([{ name: '', variant: '', quantity: '1' }])
+      }
+      setDeliveryConfirmed(false)
+      void readScreenshotLocally(file)
+    }
+  }
+  const failCreate = (message = 'Thêm đơn hàng không thành công, vui lòng thử lại.') => {
+    setUncertainSubmission(false)
+    if (order) setError(message)
     else {
       onClose()
-      onCreateFailure?.()
+      onCreateFailure?.(message)
     }
   }
   const save = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const normalizedDescription = description.trim()
     const vnd = parseVndInput(amount)
+    if (screenshotOcrState === 'running') return setError('Hãy chờ OCR hoàn tất hoặc hủy đọc ảnh trước khi lưu.')
     if (!normalizedDescription) return setError('Mô tả đơn hàng không được để trống.')
+    if (!order && !deliveryConfirmed) return setError('Hãy tự xác nhận đơn đã giao thành công trước khi lưu.')
     if (!supabase || vnd === null || vnd <= 0) return setError('Nhập số tiền VND là số nguyên dương.')
+    const normalizedItems = itemDrafts.map((item) => {
+      const imageUrl = safeShopeeProductImageUrl(item.image_url)
+      return {
+        name: item.name.trim(),
+        variant: item.variant.trim() || null,
+        quantity: Number(item.quantity),
+        ...(imageUrl ? { image_url: imageUrl } : {}),
+      }
+    })
+    if (!order && (itemDrafts.length === 0 || itemDrafts.some((item) => !item.name.trim() || !/^[1-9]\d*$/.test(item.quantity) || !Number.isSafeInteger(Number(item.quantity))))) return setError('Mỗi đơn hàng cần ít nhất một sản phẩm có tên và số lượng nguyên dương.')
+    if (itemDrafts.some((item) => item.image_url?.trim() && !safeShopeeProductImageUrl(item.image_url))) return setError('Link ảnh chỉ hỗ trợ HTTPS từ down-vn.img.susercontent.com.')
     const enteredShopeeOrderUrl = shopeeOrderUrl.trim()
     const normalizedShopeeOrderUrl = validShopeeOrderUrl(enteredShopeeOrderUrl)
     if (enteredShopeeOrderUrl && !normalizedShopeeOrderUrl) return setError('Nhập link đơn hàng Shopee hợp lệ, ví dụ https://shopee.vn/user/purchase/order/248511385254562?type=3.')
     const cycleLabel = billingCycleLabel(placedAt)
+    setError('')
     setSaving(true)
     try {
-    const cycle = await supabase.from('billing_cycles').select('id,status').eq('label', cycleLabel).maybeSingle()
-    if (cycle.error) { setSaving(false); return failCreate() }
-    if (cycle.data?.status === 'closed') { setSaving(false); return setError('Kỳ này đã khóa sổ, không thể thêm hoặc sửa đơn.') }
-    const range = billingCycleRange(cycleLabel)
-    let selectedCycle = cycle.data
-      ? { ...cycle.data, label: cycleLabel, ...range, status: cycle.data.status ?? 'open' }
-      : null
-    if (!selectedCycle) {
-      const insertedCycle = await supabase.from('billing_cycles').insert({ label: cycleLabel, ...range }).select('id,label,starts_on,ends_on,status').single()
-      if (insertedCycle.error || !insertedCycle.data?.id) { setSaving(false); return failCreate() }
-      selectedCycle = insertedCycle.data
-    }
-    const cycleId = selectedCycle.id
-    if (!cycleId) { setSaving(false); return failCreate() }
     if (order) {
-      const result = await supabase.rpc('update_order', { p_order_id: order.id, p_placed_at: placedAt, p_description: normalizedDescription, p_amount: vnd, p_billing_cycle_id: cycleId, p_notes: order.notes ?? null, p_shopee_order_url: normalizedShopeeOrderUrl })
+      const result = await supabase.rpc('update_order_for_delivery', {
+        p_order_id: order.id,
+        p_delivery_date: placedAt,
+        p_description: normalizedDescription,
+        p_amount: vnd,
+        p_notes: order.notes ?? null,
+        p_shopee_order_url: normalizedShopeeOrderUrl,
+      })
       setSaving(false)
       if (result.error) return setError('Không lưu được đơn hàng. Hãy kiểm tra dữ liệu và thử lại.')
       await onSaved()
       onClose()
       return
     }
-    const result = await supabase.from('orders').insert({ description: normalizedDescription, shopee_order_url: normalizedShopeeOrderUrl, amount: vnd, placed_at: placedAt, billing_cycle_id: cycleId }).select('id,placed_at,description,notes,shopee_order_url,amount,status,billing_cycle_id,deleted_at').single()
+    const itemSnapshot: OrderItemSnapshot = { schemaVersion: 2, items: normalizedItems }
+    const payloadFingerprint = JSON.stringify({
+      deliveryDate: placedAt,
+      description: normalizedDescription,
+      amount: vnd,
+      deliveryConfirmed: true,
+      shopeeOrderUrl: normalizedShopeeOrderUrl,
+      itemSnapshot,
+    })
+    const idempotencyState = idempotencyKeyRef.current
+    if (uncertainSubmission && idempotencyState?.payloadFingerprint !== payloadFingerprint) {
+      setSaving(false)
+      return setError('Lần lưu trước chưa được xác định. Không sửa dữ liệu trước khi thử lại cùng yêu cầu.')
+    }
+    if (!idempotencyState || idempotencyState.payloadFingerprint !== payloadFingerprint) {
+      idempotencyKeyRef.current = {
+        key: idempotencyState?.payloadFingerprint === null ? idempotencyState.key : createOrderIdempotencyKey(),
+        payloadFingerprint,
+      }
+    }
+    const idempotencyKey = idempotencyKeyRef.current!.key
+    if (!persistPendingAddOrderIdempotencyKey(idempotencyKey)) {
+      setSaving(false)
+      return setError('Không thể lưu mã yêu cầu trong phiên trình duyệt. Hãy bật bộ nhớ phiên rồi thử lại để tránh tạo đơn trùng.')
+    }
+    setPendingKeyRecovery(idempotencyKey)
+    const result = await supabase.rpc('create_order_with_snapshot', {
+      p_delivery_date: placedAt,
+      p_description: normalizedDescription,
+      p_amount: vnd,
+      p_delivery_confirmed: true,
+      p_idempotency_key: idempotencyKey,
+      p_shopee_order_url: normalizedShopeeOrderUrl,
+      p_item_snapshot: itemSnapshot,
+    })
+    const created = result.data as (
+      | { result: 'duplicate'; order: Pick<Order, 'id' | 'placed_at' | 'description' | 'billing_cycle_id'> }
+      | { result?: 'created' | 'idempotent_replay'; order: Order; cycle: { id: string; label: string; starts_on: string; ends_on: string; status: 'open' } }
+      | null
+    )
     setSaving(false)
-    if (result.error || !result.data?.id) return failCreate()
-    await onSaved(result.data as Order, { ...selectedCycle, status: 'open' })
+    if (result.error) {
+      const isIdempotencyConflict = result.error.code === '23505' && result.error.message.includes('Idempotency key was already used with a different order payload')
+      const isUncertainTransportError = !result.error.code
+      if (isUncertainTransportError) {
+        setUncertainSubmission(true)
+        setError('Chưa xác định được kết quả lần lưu. Hãy kiểm tra kết nối rồi bấm Lưu lại; yêu cầu sẽ dùng cùng một mã để tránh tạo trùng.')
+        return
+      }
+      if (!isIdempotencyConflict) {
+        clearPendingAddOrderIdempotencyKey(idempotencyKey)
+        setPendingKeyRecovery(null)
+      }
+      return failCreate(isIdempotencyConflict
+        ? 'Dữ liệu đã thay đổi sau một lần lưu chưa xác định. Hãy tải lại danh sách để kiểm tra đơn trước khi nhập lại.'
+        : 'Thêm đơn hàng không thành công, vui lòng thử lại.')
+    }
+    if (created?.result === 'duplicate') {
+      clearPendingAddOrderIdempotencyKey(idempotencyKey)
+      setPendingKeyRecovery(null)
+      const existingOrder = created.order
+      if (!existingOrder?.id || !existingOrder.description || !existingOrder.placed_at || !onDuplicateOrder) return failCreate()
+      await onDuplicateOrder(existingOrder)
+      onClose()
+      return
+    }
+    if (!created || !created.order.id || !created.cycle.id) {
+      setUncertainSubmission(true)
+      setError('Chưa xác định được kết quả lần lưu. Hãy bấm Lưu lại để đối chiếu cùng một yêu cầu.')
+      return
+    }
+    setUncertainSubmission(false)
+    await onSaved(created.order, created.cycle)
+    clearPendingAddOrderIdempotencyKey(idempotencyKey)
+    setPendingKeyRecovery(null)
     onClose()
     } catch {
       setSaving(false)
-      failCreate()
+      setUncertainSubmission(true)
+      setError('Chưa xác định được kết quả lần lưu. Hãy kiểm tra kết nối rồi bấm Lưu lại; yêu cầu sẽ dùng cùng một mã để tránh tạo trùng.')
     }
   }
-  return <Dialog title={order ? 'Sửa Đơn Hàng' : 'Thêm Đơn Hàng'} onClose={onClose}><form className="form-stack" onSubmit={save}>
-    <label><span className="label-title"><span className="label-copy">Mô Tả Đơn Hàng</span><span className="required-marker" aria-hidden="true">*</span></span><input required value={description} onChange={(event) => setDescription(event.target.value)} /></label>
-    <label>Đơn Hàng Shopee (Không Bắt Buộc)<input type="url" value={shopeeOrderUrl} onChange={(event) => setShopeeOrderUrl(event.target.value)} placeholder="https://shopee.vn/user/purchase/order/248511385254562?type=3" /></label>
-    <label><span className="label-title"><span className="label-copy">Ngày Giao</span><span className="required-marker" aria-hidden="true">*</span></span><input required type="date" value={placedAt} disabled={lockFinancialFields || saving} onChange={(event) => setPlacedAt(event.target.value)} /></label>
-    <label><span className="label-title"><span className="label-copy">Số Tiền (VND)</span><span className="required-marker" aria-hidden="true">*</span></span><input required inputMode="numeric" value={amount} disabled={lockFinancialFields || saving} onChange={(event) => setAmount(event.target.value.replace(/\D/g, ''))} /></label>
-    <p className="required-note"><span aria-hidden="true">*</span> Trường bắt buộc</p>{lockFinancialFields && <p className="hint">Đơn đã có phân bổ thanh toán nên ngày giao và số tiền được khóa để giữ đúng lịch sử.</p>}{error && <p className="form-message" role="alert">{error}</p>}<button className="primary-button" type="submit" disabled={saving}>{saving ? 'Đang Lưu…' : 'Lưu Đơn Hàng'}</button></form></Dialog>
+  return <Dialog title={order ? 'Sửa Đơn Hàng' : 'Thêm Đơn Hàng'} className="order-entry-dialog" onClose={handleDialogClose}><div className="order-dialog-intro"><span className="order-dialog-lotus" aria-hidden="true">✿</span><div><p className="eyebrow">{order ? 'Cập nhật thông tin' : 'Đơn hàng đã giao thành công'}</p><h3>{order ? 'Rà soát thông tin đơn' : 'Tạo Đơn Hàng Mới'}</h3><p>{order ? 'Điều chỉnh thông tin được phép cập nhật.' : 'Nhập thủ công hoặc tạo nháp từ ảnh. Kiểm tra lại toàn bộ thông tin trước khi lưu.'}</p></div></div><form className="form-stack order-entry-form" onSubmit={save}>
+    <fieldset className="order-form-fields" disabled={saving || uncertainSubmission}>
+    {!order && pendingKeyRecovery && <section className="order-pending-recovery" aria-label="Khôi phục lần lưu đơn hàng trước">
+      <p>Phiên trước có lần lưu chưa xác định. Nếu nhập lại đúng thông tin, ứng dụng sẽ dùng lại mã yêu cầu để kiểm tra và tránh tạo đơn trùng.</p>
+      <label className="filter-option"><input type="checkbox" checked={pendingOrdersChecked} onChange={(event) => setPendingOrdersChecked(event.target.checked)} /><span>Tôi đã kiểm tra danh sách Đơn Hàng trước khi xử lý yêu cầu cũ</span></label>
+      <div className="order-pending-recovery-actions">
+        <button className="secondary-button compact" type="button" disabled={!pendingOrdersChecked} onClick={() => resolvePendingKey('order-found')}>Đã thấy đơn đã lưu</button>
+        <button className="secondary-button compact" type="button" disabled={!pendingOrdersChecked} onClick={() => resolvePendingKey('order-not-found')}>Không thấy đơn, tạo yêu cầu mới</button>
+      </div>
+    </section>}
+    {!order && <section className="order-screenshot-ocr" aria-label="Nhập đơn hàng từ ảnh chụp">
+      <h3>Đọc ảnh đơn hàng bằng OCR</h3>
+      <p className="hint">Chọn ảnh chụp đơn đã giao để tạo nháp tự động. Ảnh được xử lý ngay trên thiết bị; ứng dụng không tải ảnh hoặc văn bản OCR lên máy chủ. Các gợi ý có thể sửa ở biểu mẫu bên dưới. Nếu không có ảnh, có thể nhập tay.</p>
+      <div className="order-screenshot-ocr-content">
+        <label className="order-screenshot-ocr-file">Chọn ảnh PNG, JPG hoặc WebP để đọc<input type="file" accept="image/png,image/jpeg,image/webp" disabled={screenshotOcrState === 'running' || saving} onChange={selectScreenshot} /><span className="hint">OCR tự chạy ngay sau khi chọn ảnh.</span></label>
+        {screenshotOcrState === 'running' && <div className="order-screenshot-ocr-progress" role="status" aria-live="polite"><span>{screenshotOcrMessage}</span><progress aria-label="Tiến độ đọc ảnh" max="1" value={screenshotOcrProgress} /><button className="secondary-button compact" type="button" onClick={cancelScreenshotOcr}>Hủy đọc ảnh</button></div>}
+        {screenshotOcrState === 'error' && <p className="form-message" role="alert">{screenshotOcrMessage}</p>}
+        {screenshotOcrState === 'complete' && <>
+          <p className="order-screenshot-ocr-result" role="status">{screenshotOcrMessage}</p>
+          <p className="hint">{screenshotOcrReview}</p>
+          <label>Văn bản OCR để đối chiếu (không lưu)<textarea readOnly rows={5} value={screenshotOcrText} /></label>
+        </>}
+      </div>
+    </section>}
+    {!order && <label className="filter-option order-delivery-confirmation"><input type="checkbox" required checked={deliveryConfirmed} disabled={saving} onChange={(event) => setDeliveryConfirmed(event.target.checked)} /><span>Tôi đã tự kiểm tra trên Shopee và xác nhận đơn đã giao thành công</span></label>}
+    <label className="order-description-field"><span className="label-title"><span className="label-copy">Mô Tả Đơn Hàng</span><span className="required-marker" aria-hidden="true">*</span></span><input required value={description} readOnly={Boolean(order?.item_snapshot)} aria-describedby={order?.item_snapshot ? 'snapshot-backed-description-hint' : undefined} onChange={(event) => { descriptionTouchedRef.current = true; setDescription(event.target.value) }} />{order?.item_snapshot && <span id="snapshot-backed-description-hint" className="hint">Mô tả được tạo từ chi tiết sản phẩm đã lưu nên chỉ xem để tránh lệch dữ liệu.</span>}</label>
+    {order?.item_snapshot && <section className="order-snapshot-readonly" aria-label="Chi tiết sản phẩm đã lưu, chỉ xem">
+      <h3>Chi tiết sản phẩm <span>(chỉ xem)</span></h3>
+      <OrderItemSnapshotList items={order.item_snapshot.items} />
+    </section>}
+    {order && <label>Đơn Hàng Shopee (Không Bắt Buộc)<input type="url" value={shopeeOrderUrl} onChange={(event) => setShopeeOrderUrl(event.target.value)} placeholder="https://shopee.vn/user/purchase/order/248511385254562?type=3" /><span className="hint">Link chỉ được lưu làm tham chiếu; ứng dụng không tự đọc dữ liệu đơn từ URL.</span></label>}
+    <label className="order-delivery-date-field"><span className="label-title"><span className="label-copy">Ngày Giao</span><span className="required-marker" aria-hidden="true">*</span></span><input required type="date" value={placedAt} disabled={lockFinancialFields || saving} onChange={(event) => { deliveryDateTouchedRef.current = true; setPlacedAt(event.target.value) }} /></label>
+    <label className="order-amount-field"><span className="label-title"><span className="label-copy">Số Tiền (VND)</span><span className="required-marker" aria-hidden="true">*</span></span><input required inputMode="numeric" value={amount} disabled={lockFinancialFields || saving} onChange={(event) => { amountTouchedRef.current = true; setAmount(event.target.value.replace(/\D/g, '')) }} /></label>
+    {!order && <section className="order-items-editor" aria-label="Chi tiết sản phẩm đơn hàng">
+      <div className="order-items-heading"><strong id="order-items-heading">Chi tiết sản phẩm <span className="required-marker" aria-hidden="true">*</span></strong></div>
+      <p className="hint">Thêm ít nhất một sản phẩm. Tổng tiền đơn hàng bên trên vẫn là số tiền dùng để tính dư nợ.</p>
+      {itemDrafts.map((item, index) => <fieldset className="order-item-draft" key={index}>
+        <legend>Sản phẩm {index + 1}</legend>
+        <OrderItemThumbnail name={item.name} imageUrl={item.image_url} />
+        <label>Tên sản phẩm<input aria-label={`Tên sản phẩm ${index + 1}`} required value={item.name} disabled={saving} onChange={(event) => { itemDraftTouchedRef.current = true; setItemDrafts((items) => items.map((row, rowIndex) => rowIndex === index ? { ...row, name: event.target.value } : row)) }} /></label>
+        <label>Phân loại (không bắt buộc)<input aria-label={`Phân loại sản phẩm ${index + 1}`} value={item.variant} disabled={saving} onChange={(event) => { itemDraftTouchedRef.current = true; setItemDrafts((items) => items.map((row, rowIndex) => rowIndex === index ? { ...row, variant: event.target.value } : row)) }} /></label>
+        <label>Số lượng<input aria-label={`Số lượng sản phẩm ${index + 1}`} required type="text" inputMode="numeric" value={item.quantity} disabled={saving} onChange={(event) => { itemDraftTouchedRef.current = true; setItemDrafts((items) => items.map((row, rowIndex) => rowIndex === index ? { ...row, quantity: event.target.value } : row)) }} /></label>
+        <label className="order-item-image-url">Link ảnh Shopee (không bắt buộc)<input aria-label={`Link ảnh sản phẩm ${index + 1}`} type="url" inputMode="url" placeholder="https://down-vn.img.susercontent.com/file/..." value={item.image_url ?? ''} disabled={saving} onChange={(event) => { itemDraftTouchedRef.current = true; setItemDrafts((items) => items.map((row, rowIndex) => rowIndex === index ? { ...row, image_url: event.target.value } : row)) }} /><span className="hint">Lưu URL ảnh được allowlist; không tải ảnh lên ShopeeLin.</span></label>
+        {itemDrafts.length > 1 && <button className="text-button order-item-remove" type="button" disabled={saving} onClick={() => { itemDraftTouchedRef.current = true; setItemDrafts((items) => items.filter((_, rowIndex) => rowIndex !== index)) }}>Xóa sản phẩm {index + 1}</button>}
+      </fieldset>)}
+      <button className="secondary-button compact" type="button" disabled={saving} onClick={() => { itemDraftTouchedRef.current = true; setItemDrafts((items) => [...items, { name: '', variant: '', quantity: '1' }]) }}>+ Thêm sản phẩm</button>
+    </section>}
+    {!order && <label>Đơn Hàng Shopee (Không Bắt Buộc)<input type="url" value={shopeeOrderUrl} onChange={(event) => setShopeeOrderUrl(event.target.value)} placeholder="https://shopee.vn/user/purchase/order/248511385254562?type=3" /><span className="hint">Link chỉ được lưu làm tham chiếu; ứng dụng không tự đọc dữ liệu đơn từ URL.</span></label>}
+    </fieldset>
+    <p className="required-note"><span aria-hidden="true">*</span> Trường bắt buộc</p>{lockFinancialFields && <p className="hint">Đơn đã có phân bổ thanh toán nên ngày giao và số tiền được khóa để giữ đúng lịch sử.</p>}{error && <p className="form-message" role="alert">{error}</p>}<button className="primary-button" type="submit" disabled={saving}>{saving ? 'Đang Lưu…' : uncertainSubmission ? 'Thử Lưu Lại An Toàn' : 'Lưu Đơn Hàng'}</button></form></Dialog>
 }
 
 function InstallmentsPanel({ plans, installmentQrStates, installmentQrNotes, isAdmin, onRefreshPlanQr, onUpdated }: { plans: InstallmentPlanWithQr[]; installmentQrStates: Record<string, InstallmentQrLoadState>; installmentQrNotes: Record<string, InstallmentQrNoteState>; isAdmin: boolean; onRefreshPlanQr: (planId: string) => Promise<string>; onUpdated: () => Promise<void> }) {
@@ -1357,38 +2154,57 @@ function InstallmentsPanel({ plans, installmentQrStates, installmentQrNotes, isA
     await onUpdated()
   }
 
-  return <section className="content-stack">
-    <div className="page-heading">
-      <div><p className="eyebrow">Khoản riêng</p><h2>Trả Góp</h2></div>
-      {isAdmin && <button className="primary-button compact" type="button" onClick={() => setShowCreate(true)}><Plus size={18} aria-hidden="true" />Tạo Khoản Trả Góp</button>}
+  const remainingTotal = plans.reduce((sum, plan) => sum + Math.max(0, plan.total_amount - plan.total_paid), 0)
+  const activePlans = plans.filter((plan) => plan.total_amount > plan.total_paid)
+
+  return <section className={`content-stack installments-page${isAdmin ? ' installments-page-admin' : ' installments-page-viewer'}`}>
+    <div className="page-heading installments-page-heading">
+      <div><h2>{isAdmin ? 'Quản Lý Trả Góp' : 'Trả Góp'}</h2><p className="installments-page-intro">{isAdmin ? 'Theo dõi tiến độ và ghi nhận từng lần góp.' : 'Theo dõi số dư, lịch sử góp và QR từng khoản.'}</p></div>
+      {isAdmin && <button className="primary-button compact" type="button" onClick={() => { setFormError(''); setShowCreate(true) }}><Plus size={18} aria-hidden="true" />Tạo Khoản Trả Góp</button>}
     </div>
-    <section className="list-card">
-      {plans.length === 0 ? <p className="empty-state">Chưa có khoản trả góp.</p> : plans.map((plan) => {
+    <section className="installments-summary" aria-label="Tóm Tắt Các Khoản Trả Góp">
+      <div className="installments-summary-icon" aria-hidden="true"><CreditCard size={23} /></div>
+      <div><span>Còn Phải Góp</span><strong>{formatVnd(remainingTotal)}</strong></div>
+      <div className="installments-summary-count"><span>Khoản Đang Góp</span><strong>{activePlans.length}</strong></div>
+    </section>
+    <section className={`installments-plan-grid${isAdmin ? '' : ' viewer-installments-list'}`}>
+      {plans.length === 0 ? <div className="installments-empty"><div className="installments-empty-icon" aria-hidden="true"><CreditCard size={24} /></div><strong>Chưa Có Khoản Trả Góp</strong><p>{isAdmin ? 'Tạo khoản mới để bắt đầu theo dõi số tiền đã góp và còn lại.' : 'Các khoản trả góp sẽ xuất hiện ở đây khi được thiết lập.'}</p>{isAdmin && <button className="primary-button compact" type="button" onClick={() => { setFormError(''); setShowCreate(true) }}><Plus size={17} aria-hidden="true" />Tạo Khoản Trả Góp</button>}</div> : plans.map((plan) => {
         const remaining = Math.max(0, plan.total_amount - plan.total_paid)
         const qrState = installmentQrStates[plan.id] ?? { status: plan.payment_qr_image_path ? 'error' : 'missing', url: '' }
-        const transferNote = plan.payment_qr_image_path ? qrTransferNoteLabel(installmentQrNotes[plan.id]) : ''
         const progress = plan.total_amount > 0 ? Math.min(100, Math.round((plan.total_paid / plan.total_amount) * 100)) : 0
         const planPayments = payments.filter((payment) => payment.plan_id === plan.id)
-        return <article className="installment-block" key={plan.id}>
-          <div className="installment-row">
-            <div><strong>{plan.name}</strong><span>Đã góp {formatVnd(plan.total_paid)} / {formatVnd(plan.total_amount)}</span><div className="progress"><i style={{ width: `${progress}%` }} /></div></div>
-            <strong>{formatVnd(remaining)}<small>còn lại</small></strong>
+        const completed = remaining === 0
+        return <article className={`installment-plan-card${completed ? ' is-complete' : ''}`} key={plan.id}>
+          <div className="installment-plan-card-heading">
+            <div className="installment-plan-art"><SenVuonProductImage productName={plan.name} /></div>
+            <div className="installment-plan-title"><h3>{plan.name}</h3><span className={`installment-plan-status${completed ? ' is-complete' : ''}`}>{completed ? 'Đã Góp Đủ' : 'Đang Trả Góp'}</span></div>
           </div>
-          {!isAdmin && remaining > 0 && plan.payment_qr_image_path ? <>{transferNote && <p className="hint installment-qr-transfer-note" role="note">{transferNote}</p>}<button className="primary-button compact" type="button" disabled={qrState.status === 'loading'} onClick={() => {
+          <div className="installment-plan-remaining"><span>{completed ? 'Đã Hoàn Tất Khoản Góp' : 'Còn Phải Góp'}</span><strong>{formatVnd(remaining)}</strong></div>
+          <div className="installment-plan-progress-copy"><span>Tiến Độ Góp</span><strong>{formatVnd(plan.total_paid)} <i>/</i> {formatVnd(plan.total_amount)}</strong></div>
+          <div className="installment-plan-progress" role="progressbar" aria-label={`Tiến Độ Góp ${plan.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><span style={{ width: `${progress}%` }} /></div>
+          <div className="installment-plan-progress-caption"><span>Đã Góp {progress}%</span><span>Tổng {formatVnd(plan.total_amount)}</span></div>
+          {!isAdmin && remaining > 0 && plan.payment_qr_image_path ? <div className="installment-plan-payment">
+            <button className="primary-button compact" type="button" disabled={qrState.status === 'loading'} onClick={() => {
             if (qrState.status === 'error') {
               void onRefreshPlanQr(plan.id).finally(() => setShowPayment(plan.id))
               return
             }
             setShowPayment(plan.id)
-          }}><QrCode size={17} aria-hidden="true" />{qrState.status === 'error' ? 'Thử tải lại QR' : 'Thanh Toán'} · QR {formatVnd(installmentTransferAmount)}</button>{qrState.status === 'error' && <p className="hint" role="status">QR đã được thiết lập nhưng hiện chưa tải được.</p>}{installmentQrOverageWarning(remaining) && <p className="hint installment-qr-overage-warning">{installmentQrOverageWarning(remaining)}</p>}</> : !isAdmin ? <p className="hint">{remaining === 0 ? 'Đã góp đủ.' : 'Admin chưa thiết lập QR cho khoản này.'}</p> : null}
-          {isAdmin && <button className="secondary-button" type="button" onClick={() => { setShowPayment(plan.id); setFormError('') }}>Ghi Nhận Lần Góp</button>}
-          <div className="payment-history">{planPayments.map((payment) => <div key={payment.id}><span>{formatDate(payment.paid_at)} · {payment.note || 'Đã góp'}</span><strong>{formatVnd(payment.amount)}</strong></div>)}</div>
+            }}><QrCode size={17} aria-hidden="true" />{qrState.status === 'error' ? 'Thử Tải Lại QR' : 'Thanh Toán'} · QR {formatVnd(installmentTransferAmount)}</button>
+            {qrState.status === 'error' && <p className="hint installment-qr-state" role="status">QR đã được thiết lập nhưng hiện chưa tải được.</p>}
+            {installmentQrOverageWarning(remaining) && <p className="hint installment-qr-overage-warning">{installmentQrOverageWarning(remaining)}</p>}
+          </div> : !isAdmin && remaining > 0 ? <p className="installment-qr-unavailable" role="status">Admin chưa thiết lập QR cho khoản này.</p> : null}
+          {isAdmin && <button className="secondary-button installment-record-payment" type="button" disabled={completed} onClick={() => { setShowPayment(plan.id); setFormError('') }}>{completed ? 'Đã Góp Đủ' : 'Ghi Nhận Lần Góp'}</button>}
+          <details className="installment-payment-history">
+            <summary>Lịch Sử Góp <span>{planPayments.length} Lần</span></summary>
+            {planPayments.length ? <div className="payment-history">{planPayments.map((payment) => <div key={payment.id}><span>{formatDate(payment.paid_at)} · {payment.note || 'Đã Góp'}</span><strong>{formatVnd(payment.amount)}</strong></div>)}</div> : <p className="installment-no-payment-history">Chưa ghi nhận lần góp nào.</p>}
+          </details>
         </article>
       })}
     </section>
     {showCreate && <Dialog title="Tạo Khoản Trả Góp" onClose={() => { setShowCreate(false); setFormError('') }}><form className="form-stack" onSubmit={addPlan}><label>Tên Khoản<input required name="name" /></label><label>Tổng Tiền (VND)<input required name="amount" inputMode="numeric" /></label>{formError && <p className="form-message" role="alert">{formError}</p>}<button className="primary-button">Tạo Khoản Trả Góp</button></form></Dialog>}
     {showPayment && isAdmin && <Dialog title="Ghi Nhận Lần Góp" onClose={() => { setShowPayment(null); setFormError('') }}><form className="form-stack" onSubmit={addPayment}><label>Ngày Góp<input required type="date" name="paid_at" defaultValue={today} /></label><label>Số Tiền (VND)<input required name="amount" inputMode="numeric" /></label><label>Ghi Chú<input name="note" /></label>{formError && <p className="form-message" role="alert">{formError}</p>}<button className="primary-button">Lưu Lần Góp</button></form></Dialog>}
-    {showPayment && !isAdmin && <InstallmentQrDialog plan={plans.find((plan) => plan.id === showPayment) ?? null} imageUrl={installmentQrStates[showPayment]?.url ?? ''} transferNote={installmentQrNotes[showPayment]} onRefreshImage={() => onRefreshPlanQr(showPayment)} onClose={() => setShowPayment(null)} />}
+    {showPayment && !isAdmin && <div className="installment-qr-dialog-theme"><InstallmentQrDialog plan={plans.find((plan) => plan.id === showPayment) ?? null} imageUrl={installmentQrStates[showPayment]?.url ?? ''} transferNote={installmentQrNotes[showPayment]} onRefreshImage={() => onRefreshPlanQr(showPayment)} onClose={() => setShowPayment(null)} /></div>}
   </section>
 }
 
@@ -1494,16 +2310,16 @@ function InstallmentQrSettings({ plan, qrState, transferNote, onRefreshImage, on
   }
 
   return <form className="installment-qr-settings" onSubmit={saveQr}>
+    <p className="installment-qr-settings-intro">Mỗi ảnh QR được lưu riêng cho khoản <strong>{plan.name}</strong>. QR hiện tại chỉ được thay sau khi ảnh mới đọc được nội dung chuyển khoản và lưu thành công.</p>
     <div className="installment-qr-preview-wrap">
-      {(previewUrl || qrState.url) ? <img className="payment-settings-preview" src={previewUrl || qrState.url} alt={`Xem trước QR ${plan.name}`} /> : plan.payment_qr_image_path ? <div><p className="hint" role="status">QR đã được cấu hình nhưng chưa tải được ảnh xem trước.</p><button className="secondary-button" type="button" disabled={qrState.status === 'loading'} onClick={() => void onRefreshImage()}>{qrState.status === 'loading' ? 'Đang tải…' : 'Thử tải lại ảnh'}</button></div> : <p className="hint">Chưa có QR cho khoản này.</p>}
-      {selectedQrNote?.status === 'found' ? <p className="installment-qr-transfer-note" role="note"><span>Nội dung chuyển khoản (đọc từ QR)</span><strong>{selectedQrNote.note}</strong></p> : !selectedQrNote && plan.payment_qr_image_path ? <p className="installment-qr-transfer-note" role="note"><span>Nội dung chuyển khoản</span><strong>{qrTransferNoteLabel(transferNote)}</strong></p> : null}
+      {(previewUrl || qrState.url) ? <img className="payment-settings-preview" src={previewUrl || qrState.url} alt={`Xem trước QR ${plan.name}`} /> : plan.payment_qr_image_path ? <div className="installment-qr-preview-error"><p className="hint" role="status">QR đã được cấu hình nhưng hiện chưa tải được ảnh xem trước.</p><button className="secondary-button" type="button" disabled={qrState.status === 'loading'} onClick={() => void onRefreshImage()}>{qrState.status === 'loading' ? 'Đang tải…' : 'Thử tải lại ảnh'}</button></div> : <div className="installment-qr-placeholder"><QrCode size={25} aria-hidden="true" /><span>Chưa có QR cho khoản này</span></div>}
+      {selectedQrNote?.status === 'found' ? <p className="installment-qr-transfer-note" role="note"><span>Nội dung chuyển khoản (đọc từ QR)</span><strong>{selectedQrNote.note}</strong></p> : plan.payment_qr_image_path ? <p className="installment-qr-transfer-note" role="note"><span>Nội dung chuyển khoản</span><strong>{qrTransferNoteLabel(transferNote)}</strong></p> : null}
       {previewUrl && <p className="hint">Ảnh xem trước chưa được áp dụng; QR hiện tại chỉ đổi sau khi lưu thành công.</p>}
       <div className="installment-transfer-details" aria-label="Số tiền được cài sẵn trong QR, chỉ xem"><div><span>Số tiền theo QR</span><strong>{formatVnd(installmentTransferAmount)}</strong></div></div>
     </div>
-    <label className="payment-image-label">Ảnh QR cho {plan.name}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={saving} onChange={(event) => void selectImage(event.target.files?.[0])} /></label>
-    <p className="hint">Ảnh QR được giữ nguyên. Ứng dụng chỉ đọc nội dung chuyển khoản để hiển thị; không trích xuất hoặc xác minh ngân hàng, người nhận, đích nhận tiền hay trạng thái thanh toán.</p>
-    {error && <p className="form-message" role="alert">{error}</p>}
-    <button className="secondary-button" type="submit" disabled={saving || !imageFile || selectedQrNote?.status !== 'found'}>{saving ? 'Đang Lưu…' : 'Lưu QR Cho Khoản Này'}</button>
+    <label className="payment-image-label"><span>Chọn ảnh QR cho {plan.name} (JPEG, PNG hoặc WebP, tối đa 2 MB)</span><input type="file" aria-label={`Ảnh QR cho ${plan.name}`} accept="image/jpeg,image/png,image/webp" disabled={saving} onChange={(event) => void selectImage(event.target.files?.[0])} /></label>
+    <button className="primary-button installment-qr-save" type="submit" disabled={saving || !imageFile || selectedQrNote?.status !== 'found'}>{saving ? 'Đang lưu QR…' : 'Lưu QR Cho Khoản Này'}</button>
+    {error && <NoticeDialog title="Không thể thiết lập QR" message={error} onClose={() => setError('')} />}
   </form>
 }
 
@@ -1611,9 +2427,6 @@ function InstallmentQrDialog({ plan, imageUrl, transferNote, onRefreshImage, onC
     if (imageUrl) window.open(imageUrl, '_blank', 'noopener,noreferrer')
   }
   const shareSupported = supportsQrFileSharing()
-  const deviceHint = /Android/i.test(navigator.userAgent)
-    ? 'Trên Android, Tải ảnh QR lưu tệp trong Tệp của tôi > Tải xuống; ảnh có thể không hiện trong Bộ sưu tập. Chọn Chia sẻ ảnh QR để mở menu chia sẻ, rồi chọn Ảnh/Photos nếu máy có tùy chọn này. Nếu ứng dụng ngân hàng không hỗ trợ chọn ảnh QR, hãy mở ShopeeLin trên thiết bị khác để quét.'
-    : 'Trên điện thoại, Chia sẻ ảnh QR sẽ mở menu ứng dụng nhận ảnh nếu thiết bị hỗ trợ. Ứng dụng ngân hàng có thể không hỗ trợ chọn ảnh QR; khi đó hãy mở ShopeeLin trên thiết bị khác để quét.'
 
   return <QrDialogShell
     title={`Thanh Toán · ${plan?.name ?? 'Trả Góp'}`}
@@ -1622,16 +2435,10 @@ function InstallmentQrDialog({ plan, imageUrl, transferNote, onRefreshImage, onC
     imageAlt={`Ảnh QR thanh toán ${plan?.name ?? 'trả góp'}`}
     imageMessage={imageState === 'loading' ? 'Đang tải ảnh QR…' : imageState === 'error' ? qrConfigured ? 'QR đã được cấu hình nhưng hiện không lấy được ảnh. Hãy thử tải lại.' : 'Không tải được ảnh QR. Bạn có thể tải lại hoặc mở ảnh QR riêng.' : imageState === 'unavailable' ? 'Khoản này chưa có ảnh QR thanh toán.' : undefined}
     onImageError={() => setImageState('error')}
-    deviceHint={deviceHint}
-    details={[
-      { label: 'Còn lại của khoản này', value: formatVnd(remaining) },
-      { label: 'Số tiền theo QR (cố định)', value: formatVnd(installmentTransferAmount) },
-      ...(qrConfigured ? [{ label: 'Nội dung chuyển khoản', value: qrTransferNoteLabel(transferNote) }] : []),
-    ]}
     warning={installmentQrOverageWarning(remaining)}
     note={actionError || 'Sau khi chuyển khoản xong, hãy thông báo cho bé Kịt để xác nhận thanh toán nhé 😘'}
-    downloadAction={imageUrl ? { label: busyAction === 'download' ? 'Đang tải ảnh…' : 'Tải ảnh QR', disabled: busyAction !== null, onClick: () => void downloadQr() } : undefined}
-    shareAction={imageUrl && shareSupported ? { label: busyAction === 'share' ? 'Đang chia sẻ…' : 'Chia sẻ ảnh QR', disabled: busyAction !== null, hint: 'Mở menu chia sẻ của thiết bị', onClick: () => void shareQr() } : undefined}
+    downloadAction={imageUrl ? { label: busyAction === 'download' ? 'ĐANG TẢI QR…' : 'DOWNLOAD QR', disabled: busyAction !== null, onClick: () => void downloadQr() } : undefined}
+    shareAction={imageUrl && shareSupported ? { label: busyAction === 'share' ? 'ĐANG CHIA SẺ…' : 'SHARE QR', disabled: busyAction !== null, onClick: () => void shareQr() } : undefined}
     retryAction={imageState === 'error' || (qrConfigured && imageState === 'unavailable') ? { label: 'Thử tải lại', disabled: busyAction !== null, onClick: () => void retryImage() } : undefined}
     openImageAction={imageUrl && (imageState === 'error' || Boolean(actionError)) ? { label: 'Mở ảnh QR', onClick: openImage } : undefined}
     onClose={onClose}
@@ -1648,25 +2455,322 @@ function supportsQrFileSharing() {
   }
 }
 
-function ReportsPanel({orders,payments,plans,cycles,ledgerEntries,closings,selected,onSelect,onUpdated,isAdmin}:{orders:Order[];payments:Payment[];plans:InstallmentPlan[];cycles:any[];ledgerEntries:any[];closings:any[];selected:string;onSelect:(v:string)=>void;onUpdated:()=>Promise<void>;isAdmin:boolean}){
-  const [notice, setNotice] = useState('')
-  const cycle=cycles.find(c=>c.id===selected)??cycles[0]
-  const cycleOrders=cycle?orders.filter(o=>o.billing_cycle_id===cycle.id):[]
-  const purchases=cycleOrders.filter(o=>o.status!=='cancelled'&&!o.deleted_at).reduce((s,o)=>s+o.amount,0)
-  const paid=payments.filter(p=>cycle&&p.paid_at>=cycle.starts_on&&p.paid_at<=cycle.ends_on).reduce((s,p)=>s+p.amount,0)
-  const adjustments=ledgerEntries.filter(e=>e.billing_cycle_id===cycle?.id).reduce((s,e)=>s+e.amount,0)
-  const opening=cycle?.opening_balance??0
-  const snapshot=closings.find(c=>c.billing_cycle_id===cycle?.id&&c.is_current!==false)
-  const ending=snapshot?.closing_balance??(opening+purchases-paid+adjustments)
-  const exportCsv=()=>{
-    const rows=[['Loại','Ngày','Nội dung','Số tiền (VND)','Trạng thái'],...cycleOrders.map(o=>['Đơn hàng',o.placed_at,o.description,String(o.amount),o.deleted_at?'Đã Xóa':o.status==='paid'?'Đã Thanh Toán':o.status==='cancelled'?'Đã Hủy':'Chưa Thanh Toán']),...payments.filter(p=>cycle&&p.paid_at>=cycle.starts_on&&p.paid_at<=cycle.ends_on).map(p=>['Thanh toán',p.paid_at,p.note??'',String(p.amount),'Đã nhận']),...ledgerEntries.filter(e=>e.billing_cycle_id===cycle?.id).map(e=>['Điều chỉnh',e.entry_date,e.description,String(e.amount),e.kind])]
-    const excelEscape=(value:string)=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-    const xml=`<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="Bao cao ${cycle?.label??''}"><Table>${rows.map(row=>`<Row>${row.map((cell,index)=>`<Cell><Data ss:Type="${index===3&&/^[-0-9]+$/.test(cell)?'Number':'String'}">${excelEscape(cell)}</Data></Cell>`).join('')}</Row>`).join('')}</Table></Worksheet></Workbook>`
-    const blob=new Blob([xml],{type:'application/vnd.ms-excel;charset=utf-8'});const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download=`bao-cao-${cycle?.label??'ky'}.xls`;link.click();URL.revokeObjectURL(link.href)
+type ReportPreviewSnapshot = {
+  timestamp: string
+  content: {
+    outstanding: number
+    cycles: Array<{ id: string; label: string; starts_on: string; ends_on: string; amount: number }>
+    plans: Array<{ id: string; name: string; total_amount: number; total_paid: number }>
   }
-  const pdf=()=>window.print()
-  const toggleClose=async()=>{if(!supabase||!cycle)return;const {error}=await supabase.rpc(cycle.status==='closed'?'reopen_billing_cycle':'close_billing_cycle',{p_cycle_id:cycle.id});if(error)setNotice('Không thể khóa hoặc mở khóa kỳ sổ. Hãy kiểm tra trạng thái kỳ rồi thử lại.');else await onUpdated()}
-  return <><section className="content-stack report-panel"><div className="page-heading"><div><p className="eyebrow">Đối soát</p><h2>Báo cáo kỳ</h2></div><div className="report-actions"><button className="secondary-button" onClick={exportCsv}>Xuất Excel</button><button className="secondary-button" onClick={pdf}>Lưu PDF</button></div></div>{cycles.length===0?<section className="list-card empty-state">Chưa có kỳ sổ nào.</section>:<><label>Kỳ sổ<select value={cycle?.id??''} onChange={e=>onSelect(e.target.value)}>{cycles.map(c=><option key={c.id} value={c.id}>{cycleDisplay(c)} · {c.status==='closed'?'Đã khóa':'Đang mở'}</option>)}</select></label><section className="metric-grid"><article className="metric"><span>Dư đầu kỳ</span><strong>{formatVnd(opening)}</strong></article><article className="metric"><span>Đơn phát sinh</span><strong>{formatVnd(purchases)}</strong></article><article className="metric"><span>Đã thanh toán trong kỳ</span><strong>{formatVnd(paid)}</strong></article><article className="metric"><span>Còn lại theo kỳ</span><strong>{formatVnd(ending)}</strong></article></section><section className="list-card report-orders">{cycleOrders.length?cycleOrders.map(o=><div className={`report-line ${o.deleted_at?'is-deleted':''}`} key={o.id}><span>{formatDate(o.placed_at)} · {o.description}{o.deleted_at?' · Đã Xóa':''}</span><strong>{formatVnd(o.amount)}</strong></div>):<p className="empty-state">Kỳ này chưa có đơn hàng.</p>}{isAdmin&&<button className="primary-button compact" onClick={()=>void toggleClose()}>{cycle.status==='closed'?'Mở khóa kỳ':'Khóa sổ kỳ này'}</button>}{cycle.status==='closed'&&<p className="hint">Kỳ đã khóa. Báo cáo đọc số dư đã lưu tại thời điểm khóa.</p>}</section></>}</section>{notice&&<NoticeDialog message={notice} onClose={()=>setNotice('')}/>}</>
+}
+
+function isReportPreviewSnapshot(value: unknown): value is ReportPreviewSnapshot {
+  if (!value || typeof value !== 'object') return false
+  const snapshot = value as ReportPreviewSnapshot
+  return typeof snapshot.timestamp === 'string'
+    && Number.isFinite(Date.parse(snapshot.timestamp))
+    && Number.isSafeInteger(snapshot.content?.outstanding)
+    && Array.isArray(snapshot.content?.cycles)
+    && snapshot.content.cycles.every((cycle) => cycle
+      && typeof cycle.id === 'string' && typeof cycle.label === 'string'
+      && typeof cycle.starts_on === 'string' && typeof cycle.ends_on === 'string'
+      && Number.isSafeInteger(cycle.amount))
+    && Array.isArray(snapshot.content?.plans)
+    && snapshot.content.plans.every((plan) => plan
+      && typeof plan.id === 'string' && typeof plan.name === 'string'
+      && Number.isSafeInteger(plan.total_amount) && Number.isSafeInteger(plan.total_paid))
+}
+
+function ReportsPanel({cycles,onUpdated}:{cycles:any[];onUpdated:()=>Promise<void>}){
+  const [showSendConfirmation, setShowSendConfirmation] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [sending, setSending] = useState(false)
+  const [sendRequestId, setSendRequestId] = useState(() => {
+    try { return window.sessionStorage.getItem('shopeelin-report-send-request') ?? '' } catch { return '' }
+  })
+  const [sendToAdmin, setSendToAdmin] = useState(true)
+  const [sendToViewer, setSendToViewer] = useState(true)
+  const [reportSnapshot, setReportSnapshot] = useState<ReportPreviewSnapshot | null>(null)
+  const [reportLoading, setReportLoading] = useState(true)
+  const [reportPreviewVersion, setReportPreviewVersion] = useState(0)
+  const selectedRecipients = [
+    ...(sendToAdmin ? ['Admin'] : []),
+    ...(sendToViewer ? ['Bé Lin'] : []),
+  ]
+  useEffect(() => {
+    let active = true
+    setReportLoading(true)
+    if (!supabase) {
+      setReportSnapshot(null)
+      setNotice('Không thể tải bản xem trước báo cáo.')
+      setReportLoading(false)
+      return () => { active = false }
+    }
+    void Promise.resolve(supabase.rpc('get_report_email_snapshot_for_admin')).then(({ data, error }) => {
+      if (!active) return
+      if (error || !isReportPreviewSnapshot(data)) {
+        setReportSnapshot(null)
+        setNotice('Không thể tải bản xem trước báo cáo. Hãy thử lại.')
+      } else {
+        setReportSnapshot(data)
+        setNotice('')
+      }
+      setReportLoading(false)
+    }).catch(() => {
+      if (!active) return
+      setReportSnapshot(null)
+      setNotice('Không thể tải bản xem trước báo cáo. Hãy thử lại.')
+      setReportLoading(false)
+    })
+    return () => { active = false }
+  }, [reportPreviewVersion])
+  const outstandingCycles = reportSnapshot?.content.cycles ?? []
+  const activePlans = (reportSnapshot?.content.plans ?? []).filter((plan) => plan.total_amount > plan.total_paid)
+    .sort((left, right) => left.name.localeCompare(right.name, 'vi'))
+  const reportTimestamp = reportSnapshot ? new Intl.DateTimeFormat('vi-VN', {
+    dateStyle: 'long',
+    timeStyle: 'short',
+    timeZone: 'Asia/Ho_Chi_Minh',
+  }).format(new Date(reportSnapshot.timestamp)) : 'chưa tải được số liệu'
+  const reportSubjectDate = reportSnapshot ? new Intl.DateTimeFormat('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: 'Asia/Ho_Chi_Minh',
+  }).format(new Date(reportSnapshot.timestamp)) : 'DD/MM/YYYY'
+  const reportSubject = `ShopeeLin · Báo cáo dư nợ ${reportSubjectDate}`
+  const appLink = new URL(window.location.href)
+  appLink.pathname = tabPath('installments', true)
+  appLink.searchParams.delete('tab')
+  const clearSendRequestId = () => {
+    setSendRequestId('')
+    try { window.sessionStorage.removeItem('shopeelin-report-send-request') } catch { /* storage may be disabled */ }
+  }
+  const openSendConfirmation = () => {
+    if (!sendRequestId) {
+      const nextRequestId = crypto.randomUUID()
+      setSendRequestId(nextRequestId)
+      try { window.sessionStorage.setItem('shopeelin-report-send-request', nextRequestId) } catch { /* duplicate clicks remain guarded by sending state */ }
+    }
+    setShowSendConfirmation(true)
+  }
+
+  const toggleClose = async (cycle: { id: string; status: string }) => {
+    if (!supabase) return
+    const { error } = await supabase.rpc(cycle.status === 'closed' ? 'reopen_billing_cycle' : 'close_billing_cycle', { p_cycle_id: cycle.id })
+    if (error) {
+      setNotice('Không thể khóa hoặc mở khóa kỳ sổ. Hãy kiểm tra trạng thái kỳ rồi thử lại.')
+      return
+    }
+    await onUpdated()
+    setReportPreviewVersion((version) => version + 1)
+  }
+
+  const confirmSend = async () => {
+    if (!supabase || sending || reportLoading || !reportSnapshot || selectedRecipients.length === 0) return
+    setSending(true)
+    const requestId = sendRequestId || crypto.randomUUID()
+    if (!sendRequestId) {
+      setSendRequestId(requestId)
+      try { window.sessionStorage.setItem('shopeelin-report-send-request', requestId) } catch { /* request id is also held in component state */ }
+    }
+    const recipientRoles = [
+      ...(sendToAdmin ? ['admin'] : []),
+      ...(sendToViewer ? ['viewer'] : []),
+    ]
+    try {
+      const { data, error } = await supabase.functions.invoke('send-report', {
+        body: { requestId, recipientRoles, previewSnapshot: reportSnapshot },
+      })
+      if (error) {
+        const response = (error as { context?: Response }).context
+        const failure = response ? await response.clone().json().catch(() => null) : null
+        if (failure?.status === 'not_configured') {
+          clearSendRequestId()
+          setNotice('Chưa cấu hình gửi email từ tài khoản Admin. Báo cáo chưa được gửi.')
+          setShowSendConfirmation(false)
+          return
+        }
+        if (failure?.status === 'sender_mismatch' || failure?.status === 'recipient_unavailable') {
+          clearSendRequestId()
+          setNotice('Tài khoản gửi hoặc địa chỉ Bé Lin chưa khớp hồ sơ. Báo cáo chưa được gửi.')
+          setShowSendConfirmation(false)
+          return
+        }
+        if (failure?.status === 'stale_preview') {
+          clearSendRequestId()
+          await onUpdated()
+          setReportPreviewVersion((version) => version + 1)
+          setNotice('Số liệu xem trước đã thay đổi hoặc quá 5 phút. Báo cáo đã được làm mới; vui lòng kiểm tra lại trước khi gửi.')
+          setShowSendConfirmation(false)
+          return
+        }
+        if (failure?.status === 'not_sent' || failure?.status === 'failed') {
+          clearSendRequestId()
+          setNotice('Báo cáo chưa được gửi. Kiểm tra cấu hình email hoặc thử lại sau.')
+          setShowSendConfirmation(false)
+          return
+        }
+        if (failure?.status === 'duplicate') {
+          const delivered = new Set<string>(failure.deliveredRoles ?? [])
+          if (delivered.has('admin')) setSendToAdmin(false)
+          if (delivered.has('viewer')) setSendToViewer(false)
+          if (failure.previousStatus === 'sent' || failure.previousStatus === 'partial' || failure.previousStatus === 'failed') {
+            clearSendRequestId()
+            setNotice(failure.previousStatus === 'failed'
+              ? 'Yêu cầu trước không gửi được email; bạn có thể thử lại sau khi kiểm tra cấu hình.'
+              : 'Yêu cầu trước đã được xử lý; không gửi email trùng lần nữa.')
+          } else {
+            setNotice('Yêu cầu trước đang chạy hoặc chưa xác định được kết quả. Hãy kiểm tra hộp thư trước khi gửi lại.')
+          }
+          setShowSendConfirmation(false)
+          return
+        }
+        setNotice('Chưa xác nhận được kết quả gửi email. Hãy kiểm tra hộp thư trước khi gửi lại.')
+        setShowSendConfirmation(false)
+        return
+      }
+      if (data?.status === 'sent') {
+        clearSendRequestId()
+        setNotice('Đã gửi báo cáo từ email Admin đến các người nhận đã chọn.')
+        setShowSendConfirmation(false)
+      } else if (data?.status === 'partial') {
+        clearSendRequestId()
+        const delivered = new Set<string>(data.deliveredRoles ?? [])
+        if (delivered.has('admin')) setSendToAdmin(false)
+        if (delivered.has('viewer')) setSendToViewer(false)
+        setNotice('Báo cáo chỉ gửi thành công một phần. Các người nhận đã nhận được mail sẽ được bỏ chọn; hãy kiểm tra hộp thư trước khi thử lại.')
+        setShowSendConfirmation(false)
+      } else if (data?.status === 'not_configured') {
+        clearSendRequestId()
+        setNotice('Chưa cấu hình gửi email từ tài khoản Admin. Báo cáo chưa được gửi.')
+        setShowSendConfirmation(false)
+      } else if (data?.status === 'duplicate') {
+        const delivered = new Set<string>(data.deliveredRoles ?? [])
+        if (delivered.has('admin')) setSendToAdmin(false)
+        if (delivered.has('viewer')) setSendToViewer(false)
+        if (data.previousStatus === 'sent' || data.previousStatus === 'partial' || data.previousStatus === 'failed') clearSendRequestId()
+        setNotice(data.previousStatus === 'unknown' || data.previousStatus === 'sending'
+          ? 'Yêu cầu trước chưa xác định được kết quả. Hãy kiểm tra hộp thư trước khi gửi lại.'
+          : 'Yêu cầu này đã được xử lý trước đó; ứng dụng không gửi trùng email.')
+        setShowSendConfirmation(false)
+      } else if (data?.status === 'unknown') {
+        setNotice('Chưa xác định được email đã gửi hay chưa. Hãy kiểm tra hộp thư trước khi thử lại.')
+        setShowSendConfirmation(false)
+      } else {
+        if (data?.status !== 'unknown') clearSendRequestId()
+        setNotice('Gửi báo cáo không thành công. Vui lòng thử lại sau khi kiểm tra hộp thư.')
+        setShowSendConfirmation(false)
+      }
+    } catch {
+      setNotice('Chưa xác nhận được kết quả gửi email. Hãy kiểm tra hộp thư trước khi gửi lại.')
+      setShowSendConfirmation(false)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return <>
+    <section className="content-stack new-report-page">
+      <div className="page-heading"><div><p className="eyebrow">Không gian Sen Vườn · Admin</p><h2>Báo Cáo</h2></div></div>
+      <section className="report-intro"><div><span className="report-kicker">Báo cáo kỳ này</span><h3>Số liệu rõ ràng, gửi an tâm</h3><p>Xem trước chính xác nội dung thư và chọn người nhận trước khi gửi.</p></div><img src={`${import.meta.env.BASE_URL}shopeelin-lotus.svg`} alt="" /></section>
+      <section className="new-report-shell" aria-label="Bản xem trước email báo cáo">
+        <div className="new-report-meta">
+          <div><span>Người nhận</span><strong>{selectedRecipients.length ? selectedRecipients.join(' · ') : 'Chưa chọn'}</strong></div>
+          <div><span>Nội dung email</span><strong>Bản xem trước chính xác</strong></div>
+          <button className="secondary-button" type="button" disabled={reportLoading} onClick={() => setReportPreviewVersion((version) => version + 1)}>
+            {reportLoading ? 'Đang cập nhật…' : 'Cập nhật số liệu'}
+          </button>
+        </div>
+        <article className="new-report-email">
+          <div className="new-report-email-brand"><img src={`${import.meta.env.BASE_URL}shopeelin-lotus.svg`} alt="" /><div><span>ShopeeLin</span><small>BÁO CÁO DƯ NỢ</small></div></div>
+          <div className="new-report-subject"><span>Tiêu đề email</span><strong>{reportSubject}</strong></div>
+          <h3 className="sr-only">{reportSubject}</h3>
+          <p className="new-report-timestamp">Số liệu đã tải lúc {reportTimestamp}</p>
+
+          <section className="new-report-shopee" aria-labelledby="report-shopee-heading">
+            <span id="report-shopee-heading">Tổng dư nợ Shopee chưa thanh toán</span>
+            <strong>{reportSnapshot ? formatVnd(reportSnapshot.content.outstanding) : '—'}</strong>
+          </section>
+          <p className="new-report-empty">Tổng dư nợ có thể khác tổng các kỳ nếu sổ có điều chỉnh đã ghi nhận.</p>
+
+          <section className="new-report-section" aria-labelledby="report-cycles-heading">
+            <h4 id="report-cycles-heading">Các kỳ Shopee còn dư nợ</h4>
+            {outstandingCycles.length > 0 ? <ul className="new-report-cycle-list">
+              {outstandingCycles.map((cycle) => <li key={cycle.id}>
+                <span>{cycleDisplay(cycle)}</span><strong>{formatVnd(cycle.amount)}</strong>
+              </li>)}
+            </ul> : <p className="new-report-empty">Hiện không còn kỳ Shopee nào có dư nợ.</p>}
+          </section>
+
+          <section className="new-report-section new-report-installments" aria-labelledby="report-installments-heading">
+            <h4 id="report-installments-heading">Các khoản trả góp còn dư nợ</h4>
+            {activePlans.length > 0 ? <div className="new-report-plan-list">
+              {activePlans.map((plan) => {
+                const remaining = Math.max(0, plan.total_amount - plan.total_paid)
+                const progress = plan.total_amount > 0
+                  ? Math.min(100, Math.round((plan.total_paid / plan.total_amount) * 100))
+                  : 0
+                return <article className="new-report-plan" key={plan.id}>
+                  <strong className="new-report-plan-name">{plan.name}</strong>
+                  <div className="new-report-plan-summary">
+                    <span>Tổng Góp: {formatVnd(plan.total_amount)}</span>
+                    <span>Đã Góp: {formatVnd(plan.total_paid)}</span>
+                    <strong>Còn Lại: {formatVnd(remaining)}</strong>
+                  </div>
+                  <div className="new-report-progress" role="progressbar" aria-label={`Đã góp ${plan.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} aria-valuetext={`Đã góp ${formatVnd(plan.total_paid)} trên tổng ${formatVnd(plan.total_amount)}`}>
+                    <span style={{ width: `${progress}%` }} />
+                  </div>
+                </article>
+              })}
+            </div> : <p className="new-report-empty">Hiện không còn khoản trả góp nào có dư nợ.</p>}
+          </section>
+
+          <a className="new-report-app-link" href={appLink.toString()} target="_blank" rel="noreferrer">Mở ShopeeLin để xem chi tiết</a>
+        </article>
+        <fieldset className="new-report-recipient-options">
+          <legend>Gửi đến</legend>
+          <label className="new-report-recipient-toggle">
+            <span>Admin</span>
+            <input type="checkbox" role="switch" aria-label="Gửi báo cáo cho Admin" checked={sendToAdmin} onChange={(event) => setSendToAdmin(event.target.checked)} />
+          </label>
+          <label className="new-report-recipient-toggle">
+            <span>Viewer · Bé Lin</span>
+            <input type="checkbox" role="switch" aria-label="Gửi báo cáo cho Viewer, Bé Lin" checked={sendToViewer} onChange={(event) => setSendToViewer(event.target.checked)} />
+          </label>
+          {selectedRecipients.length === 0 && <p className="new-report-recipient-error" role="status">Chọn ít nhất một người nhận.</p>}
+        </fieldset>
+        <div className="new-report-actions">
+          <button className="primary-button" type="button" disabled={reportLoading || !reportSnapshot || selectedRecipients.length === 0} onClick={openSendConfirmation}>Gửi Báo Cáo</button>
+          <p>Email được gửi từ tài khoản Admin đã kết nối.</p>
+        </div>
+      </section>
+      {cycles.length > 0 && <details className="new-report-cycle-management">
+        <summary>Quản lý kỳ sổ</summary>
+        <ul>
+          {cycles.map((cycle) => <li key={cycle.id}>
+            <span>{cycleDisplay(cycle)} · {cycle.status === 'closed' ? 'Đã khóa' : 'Đang mở'}</span>
+            <button className="secondary-button" type="button" onClick={() => void toggleClose(cycle)}>{cycle.status === 'closed' ? 'Mở khóa' : 'Khóa kỳ'}</button>
+          </li>)}
+        </ul>
+      </details>}
+    </section>
+    {showSendConfirmation && <Dialog title="Xác nhận gửi báo cáo" onClose={() => setShowSendConfirmation(false)}>
+      <div className="form-stack new-report-confirmation">
+        <p>Email sẽ được gửi từ tài khoản Gmail của Admin.</p>
+        <p>Báo cáo sẽ được gửi đến:</p>
+        <ul className="new-report-recipient-list" aria-label="Danh sách người nhận">
+          {selectedRecipients.map((recipient) => <li key={recipient}>{recipient}</li>)}
+        </ul>
+        <p>Số liệu chốt lúc {reportTimestamp}.</p>
+        <div className="dialog-actions">
+          <button className="secondary-button" type="button" disabled={sending} onClick={() => setShowSendConfirmation(false)}>Hủy</button>
+          <button className="primary-button" type="button" disabled={sending} onClick={() => void confirmSend()}>{sending ? 'Đang Gửi…' : 'Gửi Báo Cáo'}</button>
+        </div>
+      </div>
+    </Dialog>}
+    {notice && <NoticeDialog message={notice} onClose={() => setNotice('')} />}
+  </>
 }
 
 function PaymentCard({ imageUrl, note, transferAmount, transferContent, title = 'Thanh toán', onClose }: { imageUrl: string; note: string; transferAmount?: number; transferContent?: string; title?: string; onClose: () => void }) {
@@ -1701,15 +2805,15 @@ function PaymentCard({ imageUrl, note, transferAmount, transferContent, title = 
     <div className="payment-card">
       {imageUrl ? <img src={imageUrl} alt={transferAmount !== undefined ? 'Ảnh QR thanh toán trả góp' : 'Ảnh QR thanh toán'} /> : <p className="form-message">Chưa có ảnh QR thanh toán.</p>}
       {transferAmount !== undefined && <div className="installment-transfer-details" aria-label="Thông tin chuyển khoản, chỉ xem"><div><span>Số tiền</span><strong>{formatVnd(transferAmount)}</strong></div><div><span>Nội dung chuyển khoản</span><strong>{transferContent}</strong></div></div>}
-      {imageUrl && <div className="payment-qr-actions"><button className="secondary-button" type="button" onClick={() => void downloadQr()} disabled={downloading}><Download size={17} aria-hidden="true" />{downloading ? 'Đang tải ảnh QR…' : 'Tải ảnh QR'}</button><p>Trên điện thoại, lưu ảnh rồi chọn ảnh đó trong mục quét QR của ứng dụng ngân hàng.</p></div>}
+      {imageUrl && <div className="payment-qr-actions"><button className="secondary-button" type="button" onClick={() => void downloadQr()} disabled={downloading}><Download size={17} aria-hidden="true" />{downloading ? 'ĐANG TẢI QR…' : 'DOWNLOAD QR'}</button></div>}
       {downloadError && <p className="form-message" role="alert">{downloadError} <a href={imageUrl} target="_blank" rel="noopener noreferrer">Mở ảnh QR trong tab mới</a></p>}
       <p className="payment-note">{note}</p>
     </div>
   </Dialog>
 }
 
-function NoticeDialog({ message, onClose }: { message: string; onClose: () => void }) {
-  return <Dialog title="Thông Báo" onClose={onClose}><div className="form-stack"><p role="alert">{message}</p><button className="primary-button" type="button" onClick={onClose}>Đóng</button></div></Dialog>
+function NoticeDialog({ message, onClose, title = 'Thông Báo' }: { message: string; onClose: () => void; title?: string }) {
+  return <Dialog title={title} onClose={onClose}><div className="form-stack"><p role="alert">{message}</p><button className="primary-button" type="button" onClick={onClose}>Đóng</button></div></Dialog>
 }
 
 function AppToast({ message, tone, onClose }: { message: string; tone: 'success' | 'error'; onClose: () => void }) {

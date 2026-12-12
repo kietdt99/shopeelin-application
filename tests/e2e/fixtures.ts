@@ -1,4 +1,4 @@
-import { test as base, expect, type Page } from '@playwright/test'
+import { test as base, expect, type Locator, type Page } from '@playwright/test'
 
 export type TestRole = 'admin' | 'viewer'
 export type MockOrder = {
@@ -12,6 +12,9 @@ export type MockOrder = {
   deleted_at?: string | null
   deleted_by?: string | null
   notes?: string | null
+  item_snapshot?: { schemaVersion: 1 | 2; items: Array<{ name: string; variant: string | null; quantity: number; image_url?: string }> } | null
+  request_idempotency_key?: string | null
+  create_request_payload?: Record<string, unknown> | null
 }
 
 export type MockCycle = {
@@ -31,6 +34,7 @@ export type MockInstallmentSummary = { id: string; name: string; total_amount: n
 type MockInstallmentPayment = { id: string; plan_id: string; paid_at: string; amount: number; note: string | null }
 type MockPaymentSettings = { singleton: true; note: string; qr_image_path: string | null; installment_qr_image_path?: string | null; updated_at: string; updated_by: string | null }
 type MockSeed = {
+  viewerDisplayName?: string
   orders?: MockOrder[]
   cycles?: MockCycle[]
   payments?: MockPayment[]
@@ -47,6 +51,10 @@ type MockSeed = {
   signedUrlFailures?: Record<string, number>
   emptySignedUrls?: string[]
   signedQrImages?: Record<string, Uint8Array>
+}
+
+export type MockSupabaseOptions = {
+  additionalOrigins?: string[]
 }
 
 const userIds: Record<TestRole, string> = {
@@ -69,7 +77,7 @@ const profiles = [
   },
 ]
 
-export async function mockSupabase(page: Page, role: TestRole, seed: MockSeed = {}) {
+export async function mockSupabase(page: Page, role: TestRole, seed: MockSeed = {}, options: MockSupabaseOptions = {}) {
   const userId = userIds[role]
   const user = {
     id: userId,
@@ -90,7 +98,11 @@ export async function mockSupabase(page: Page, role: TestRole, seed: MockSeed = 
     user,
   }
   const state = {
-    profiles: profiles.map((profile) => ({ ...profile, avatar_path: null as string | null })),
+    profiles: profiles.map((profile) => ({
+      ...profile,
+      full_name: profile.id === userIds.viewer ? seed.viewerDisplayName ?? profile.full_name : profile.full_name,
+      avatar_path: null as string | null,
+    })),
     orders: [...(seed.orders ?? [])],
     cycles: [...(seed.cycles ?? [])],
     payments: [...(seed.payments ?? [])],
@@ -116,8 +128,27 @@ export async function mockSupabase(page: Page, role: TestRole, seed: MockSeed = 
   }
   let nextId = 1
   const newId = () => `00000000-0000-4000-8000-${String(nextId++).padStart(12, '0')}`
+  const cycleDetailsForDate = (dateValue: string) => {
+    const [year, month, day] = dateValue.split('-').map(Number)
+    const anchor = new Date(Date.UTC(year, month - 1 + (day >= 21 ? 1 : 0), 1))
+    const startsOn = new Date(Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth() - 1, 21)).toISOString().slice(0, 10)
+    const endsOn = new Date(Date.UTC(anchor.getUTCFullYear(), anchor.getUTCMonth(), 20)).toISOString().slice(0, 10)
+    return { label: `${String(anchor.getUTCMonth() + 1).padStart(2, '0')}.${anchor.getUTCFullYear()}`, starts_on: startsOn, ends_on: endsOn }
+  }
+  const getOrCreateCycle = (dateValue: string) => {
+    const expected = cycleDetailsForDate(dateValue)
+    let cycle = state.cycles.find((item) => item.label === expected.label)
+    if (!cycle) {
+      if (seed.failBillingCycleInsert) return null
+      cycle = { id: newId(), ...expected, opening_balance: 0, status: 'open' as const }
+      state.cycles.push(cycle)
+    }
+    if (cycle.starts_on !== expected.starts_on || cycle.ends_on !== expected.ends_on || cycle.status !== 'open') return null
+    return cycle
+  }
 
-  await page.route(/https:\/\/playwright-test\.supabase\.co\/.*|http:\/\/127\.0\.0\.1:54321\/.*$/, async (route) => {
+  const mockOrigins = new Set(['https://playwright-test.supabase.co', 'http://127.0.0.1:54321', ...(options.additionalOrigins ?? []).map((origin) => new URL(origin).origin)])
+  await page.route((url) => mockOrigins.has(url.origin), async (route) => {
     const request = route.request()
     const url = new URL(request.url())
     const method = request.method()
@@ -132,10 +163,8 @@ export async function mockSupabase(page: Page, role: TestRole, seed: MockSeed = 
     if (url.pathname === '/auth/v1/token' && request.method() === 'POST') {
       const body = request.postDataJSON() as { email?: string; password?: string }
       const expectedEmail = role === 'admin' ? 'admin@example.test' : 'viewer@example.test'
-      const localAccountEmail = role === 'admin' ? 'tuankiet141199@gmail.com' : 'tuankiet141199+lin-test@gmail.com'
       const regularLogin = body.email === expectedEmail && body.password === 'test-password'
-      const localQuickLogin = body.email === localAccountEmail && body.password === 'Shopee-Lin-Local-Only-2026'
-      if (!regularLogin && !localQuickLogin) {
+      if (!regularLogin) {
         await route.fulfill({ status: 400, json: { code: 'invalid_credentials', msg: 'Invalid login credentials' } })
         return
       }
@@ -375,6 +404,87 @@ export async function mockSupabase(page: Page, role: TestRole, seed: MockSeed = 
       return
     }
 
+    if (url.pathname === '/rest/v1/rpc/create_order_with_snapshot' && method === 'POST') {
+      if (seed.failOrderInsert || state.failedRpcs.has('create_order_with_snapshot')) {
+        await route.fulfill({ status: 400, json: { code: 'P0001', message: 'Mock order creation failure' } })
+        return
+      }
+      if (body.p_delivery_confirmed !== true || !body.p_idempotency_key || !body.p_item_snapshot?.items?.length) {
+        await route.fulfill({ status: 400, json: { code: 'P0001', message: 'Delivery confirmation, idempotency key, and item details are required' } })
+        return
+      }
+      const requestPayload = {
+        delivery_date: body.p_delivery_date,
+        description: String(body.p_description ?? '').trim(),
+        amount: body.p_amount,
+        shopee_order_url: body.p_shopee_order_url ?? null,
+        item_snapshot: body.p_item_snapshot,
+      }
+      const existingRequest = state.orders.find((order) => order.request_idempotency_key === body.p_idempotency_key)
+      if (existingRequest) {
+        if (JSON.stringify(existingRequest.create_request_payload) !== JSON.stringify(requestPayload)) {
+          await route.fulfill({ status: 409, json: { code: '23505', message: 'Idempotency key was already used with a different order payload' } })
+          return
+        }
+        const existingCycle = state.cycles.find((cycle) => cycle.id === existingRequest.billing_cycle_id)
+        await route.fulfill({ status: 200, json: { result: 'idempotent_replay', order: existingRequest, cycle: existingCycle } })
+        return
+      }
+      const duplicateOrder = body.p_shopee_order_url && state.orders.find((order) => order.shopee_order_url === body.p_shopee_order_url)
+      if (duplicateOrder) {
+        await route.fulfill({ status: 200, json: { result: 'duplicate', order: { id: duplicateOrder.id, placed_at: duplicateOrder.placed_at, description: duplicateOrder.description, billing_cycle_id: duplicateOrder.billing_cycle_id } } })
+        return
+      }
+      const cycle = getOrCreateCycle(body.p_delivery_date)
+      if (!cycle) {
+        await route.fulfill({ status: 400, json: { code: 'P0001', message: 'Billing cycle could not be created or is unavailable' } })
+        return
+      }
+      const order: MockOrder = {
+        id: newId(),
+        description: requestPayload.description,
+        placed_at: requestPayload.delivery_date,
+        amount: Number(requestPayload.amount),
+        status: 'unpaid',
+        billing_cycle_id: cycle.id,
+        shopee_order_url: requestPayload.shopee_order_url,
+        item_snapshot: requestPayload.item_snapshot,
+        request_idempotency_key: body.p_idempotency_key,
+        create_request_payload: requestPayload,
+      }
+      state.orders.push(order)
+      await route.fulfill({ status: 200, json: { result: 'created', order, cycle } })
+      return
+    }
+
+    if (url.pathname === '/rest/v1/rpc/update_order_for_delivery' && method === 'POST') {
+      const order = state.orders.find((item) => item.id === body.p_order_id)
+      const allocated = state.allocations.filter((item) => item.order_id === body.p_order_id).reduce((sum, item) => sum + item.amount, 0)
+      if (!order || order.deleted_at || order.status === 'cancelled' || order.status === 'paid') {
+        await route.fulfill({ status: 400, json: { code: 'P0001', message: 'Order cannot be updated' } })
+        return
+      }
+      if (allocated > 0 && (order.amount !== body.p_amount || order.placed_at !== body.p_delivery_date)) {
+        await route.fulfill({ status: 400, json: { code: 'P0001', message: 'Financial order fields cannot change after allocation' } })
+        return
+      }
+      const cycle = getOrCreateCycle(body.p_delivery_date)
+      if (!cycle) {
+        await route.fulfill({ status: 400, json: { code: 'P0001', message: 'Billing cycle could not be updated' } })
+        return
+      }
+      Object.assign(order, {
+        description: body.p_description,
+        placed_at: body.p_delivery_date,
+        amount: Number(body.p_amount),
+        billing_cycle_id: cycle.id,
+        notes: body.p_notes,
+        shopee_order_url: body.p_shopee_order_url,
+      })
+      await route.fulfill({ status: 204 })
+      return
+    }
+
     if (url.pathname === '/rest/v1/rpc/record_installment_payment' && method === 'POST') {
       const plan = state.installmentSummary.find((item) => item.id === body.p_plan_id)
       const amount = Number(body.p_amount)
@@ -517,6 +627,54 @@ export async function mockSupabase(page: Page, role: TestRole, seed: MockSeed = 
       return
     }
 
+    if (url.pathname === '/rest/v1/rpc/get_report_email_snapshot_for_admin' && method === 'POST') {
+      if (role !== 'admin') {
+        await route.fulfill({ status: 403, json: { code: '42501', message: 'Only an authenticated admin can read the report snapshot' } })
+        return
+      }
+      if (state.failedRpcs.has('get_report_email_snapshot_for_admin')) {
+        await route.fulfill({ status: 400, json: { code: 'P0001', message: 'Mock report snapshot failure' } })
+        return
+      }
+
+      const retainedOrders = state.orders.filter((order) => !order.deleted_at)
+      const allocationByOrder = new Map<string, number>()
+      for (const allocation of state.allocations) {
+        if (retainedOrders.some((order) => order.id === allocation.order_id)) {
+          allocationByOrder.set(allocation.order_id, (allocationByOrder.get(allocation.order_id) ?? 0) + allocation.amount)
+        }
+      }
+      const cycleAmounts = new Map<string, number>()
+      for (const order of retainedOrders) {
+        if (order.status !== 'unpaid' || !order.billing_cycle_id) continue
+        const outstanding = Math.max(0, order.amount - (allocationByOrder.get(order.id) ?? 0))
+        if (outstanding > 0) cycleAmounts.set(order.billing_cycle_id, (cycleAmounts.get(order.billing_cycle_id) ?? 0) + outstanding)
+      }
+      const cycles = [...cycleAmounts.entries()]
+        .map(([id, amount]) => {
+          const cycle = state.cycles.find((item) => item.id === id)
+          return cycle ? { id, label: cycle.label, starts_on: cycle.starts_on, ends_on: cycle.ends_on, amount } : null
+        })
+        .filter((cycle): cycle is NonNullable<typeof cycle> => cycle !== null)
+        .sort((left, right) => right.starts_on.localeCompare(left.starts_on))
+      const outstanding = Math.max(
+        0,
+        retainedOrders.filter((order) => order.status !== 'cancelled').reduce((sum, order) => sum + order.amount, 0)
+        - [...allocationByOrder.values()].reduce((sum, amount) => sum + amount, 0)
+        + state.ledgerEntries.reduce((sum, entry) => sum + entry.amount, 0),
+      )
+      const plans = state.installmentSummary
+        .filter((plan) => plan.total_amount > plan.total_paid)
+        .map(({ id, name, total_amount, total_paid }) => ({ id, name, total_amount, total_paid }))
+        .sort((left, right) => left.name.localeCompare(right.name) || left.id.localeCompare(right.id))
+
+      await route.fulfill({
+        status: 200,
+        json: { timestamp: new Date().toISOString(), content: { outstanding, cycles, plans } },
+      })
+      return
+    }
+
     if (url.pathname === '/functions/v1/admin-reset-password-link' && request.method() === 'POST') {
       await route.fulfill({
         status: 200,
@@ -525,6 +683,11 @@ export async function mockSupabase(page: Page, role: TestRole, seed: MockSeed = 
           expiresAt: new Date(Date.now() + 5 * 60_000).toISOString(),
         },
       })
+      return
+    }
+
+    if (url.pathname === '/functions/v1/send-report' && request.method() === 'POST') {
+      await route.fulfill({ status: 200, json: { status: 'sent', deliveredRoles: body.recipientRoles ?? [] } })
       return
     }
 
@@ -565,6 +728,74 @@ export const test = base.extend<{
 
 export { expect }
 
+export type AppTab = 'overview' | 'orders' | 'installments' | 'reports' | 'accounts' | 'payments'
+
+/** Open the visible navigation surface for either the desktop sidebar or mobile drawer. */
+export async function openAppNavigation(page: Page): Promise<Locator> {
+  const existingDrawer = page.getByRole('dialog', { name: 'Menu ShopeeLin' })
+  if (await existingDrawer.isVisible()) return existingDrawer.getByRole('navigation', { name: 'Điều hướng chính' })
+  const menuTrigger = page.getByRole('button', { name: 'Mở menu điều hướng', exact: true })
+  const desktopNavigation = page.locator('.sidebar').getByRole('navigation')
+
+  // Auth may finish before the responsive shell has rendered. Wait for either
+  // navigation surface instead of choosing the desktop fallback during that gap.
+  await expect.poll(async () => (await menuTrigger.isVisible()) || (await desktopNavigation.isVisible()), {
+    message: 'Expected the mobile menu trigger or desktop navigation to render after sign-in',
+    timeout: 10000,
+  }).toBe(true)
+
+  if (await menuTrigger.isVisible()) {
+    await menuTrigger.click()
+    const drawer = page.getByRole('dialog', { name: 'Menu ShopeeLin' })
+    await expect(drawer).toBeVisible()
+    return drawer.getByRole('navigation', { name: 'Điều hướng chính' })
+  }
+  return desktopNavigation
+}
+
+/** Navigate by logical destination while allowing Admin and Viewer wording. */
+export async function navigateToAppTab(page: Page, tab: AppTab) {
+  const names: Record<AppTab, string | RegExp> = {
+    overview: 'Tổng Quan',
+    orders: /^(?:Quản Lý )?Đơn Hàng$/,
+    installments: /^(?:Quản Lý )?Trả Góp$/,
+    reports: 'Quản Lý Báo Cáo',
+    accounts: 'Quản Lý Tài Khoản',
+    payments: 'Quản Lý Thanh Toán',
+  }
+  const navigation = await openAppNavigation(page)
+  await navigation.getByRole('button', { name: names[tab], exact: true }).click()
+}
+
+/** Open profile editing from the always-visible mobile identity or desktop account controls. */
+export async function openProfile(page: Page) {
+  const mobileIdentity = page.getByRole('button', { name: /Mở Hồ Sơ$/ })
+  if (await mobileIdentity.isVisible()) {
+    await mobileIdentity.click()
+  } else {
+    const viewerAccount = page.locator('.viewer-account-control > summary')
+    if (await viewerAccount.isVisible()) {
+      await viewerAccount.click()
+      await page.getByRole('button', { name: 'Hồ Sơ', exact: true }).click()
+    } else {
+      await page.getByRole('button', { name: 'Hồ Sơ', exact: true }).click()
+    }
+  }
+
+  const dialog = page.getByRole('dialog', { name: 'Hồ Sơ' })
+  await expect(dialog).toBeVisible()
+  return dialog
+}
+
+export async function openLocalAccountPicker(page: Page) {
+  const heading = page.getByRole('heading', { name: 'Chọn Tài Khoản' })
+  if (await heading.isVisible().catch(() => false)) return
+  const brandTrigger = page.getByTestId('login-brand-trigger')
+  await expect(brandTrigger).toBeVisible()
+  for (let tap = 0; tap < 5; tap += 1) await brandTrigger.click()
+  await expect(heading).toBeVisible()
+}
+
 export async function signIn(page: Page, role: TestRole) {
   const shortcut = page.getByTestId(role === 'admin' ? 'local-login-admin' : 'local-login-tester')
   if (await shortcut.isVisible().catch(() => false)) {
@@ -574,6 +805,10 @@ export async function signIn(page: Page, role: TestRole) {
     await page.getByRole('textbox', { name: 'Mật Khẩu' }).fill('test-password')
     await page.getByRole('button', { name: 'Đăng nhập' }).click()
   }
-  await expect(page.getByRole('button', { name: 'ShopeeLin', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Tổng Quan', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^ShopeeLin/ }).filter({ visible: true }).first()).toBeVisible()
+  const navigation = await openAppNavigation(page)
+  await expect(navigation.getByRole('button', { name: 'Tổng Quan', exact: true })).toBeVisible()
+  if (await page.getByRole('dialog', { name: 'Menu ShopeeLin' }).isVisible()) {
+    await page.getByRole('dialog', { name: 'Menu ShopeeLin' }).getByRole('button', { name: 'Đóng menu', exact: true }).click()
+  }
 }

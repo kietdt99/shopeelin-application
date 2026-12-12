@@ -7,7 +7,6 @@ export type QrDialogImageState = 'loading' | 'ready' | 'error' | 'unavailable'
 export type QrDialogAction = {
   label: string
   disabled?: boolean
-  hint?: string
   onClick: () => void
 }
 
@@ -20,7 +19,6 @@ export type QrDialogShellProps = {
   onImageError?: () => void
   note?: string
   warning?: string
-  deviceHint?: string
   /** Caller-provided read-only label/value. The shell does not infer payment semantics. */
   detail?: { label: string; value: string }
   /** Multiple caller-provided values for cases such as balance vs fixed QR amount. */
@@ -45,7 +43,6 @@ export function QrDialogShell({
   onImageError,
   note,
   warning,
-  deviceHint,
   detail,
   details,
   downloadAction,
@@ -54,6 +51,7 @@ export function QrDialogShell({
   openImageAction,
   onClose,
 }: QrDialogShellProps) {
+  const [titlePrefix, titleDetail] = title.split(' · ', 2)
   const titleId = useId()
   const dialogRef = useRef<HTMLElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
@@ -114,40 +112,40 @@ export function QrDialogShell({
   }, [])
 
   return (
-    <div className="v020-qr-backdrop" role="presentation">
+      <div className="v020-qr-backdrop" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) onCloseRef.current() }}>
       <section ref={dialogRef} className="v020-qr-dialog" role="dialog" tabIndex={-1} aria-modal="true" aria-labelledby={titleId}>
         <header className="v020-qr-dialog__header">
-          <h2 id={titleId}>{title}</h2>
+          <h2 id={titleId} aria-label={title}>{titleDetail ? <><span className="v020-qr-dialog__title-prefix">{titlePrefix}</span><span className="v020-qr-dialog__title-detail">{titleDetail}</span></> : title}</h2>
           <button ref={closeButtonRef} className="v020-qr-dialog__close" type="button" aria-label="Đóng" title="Đóng" onClick={onClose}>
             <X size={20} aria-hidden="true" />
           </button>
         </header>
 
         <div className="v020-qr-dialog__body">
-          {hasImage ? (
-            <img className="v020-qr-dialog__image" src={imageUrl ?? undefined} alt={imageAlt} onError={onImageError} />
-          ) : (
-            <p className="v020-qr-dialog__image-state" role={imageState === 'error' ? 'alert' : 'status'} aria-live="polite">
-              {imageMessage ?? ''}
-            </p>
-          )}
+          <div className="v020-qr-dialog__image-column">
+            {hasImage ? (
+              <img className="v020-qr-dialog__image" src={imageUrl ?? undefined} alt={imageAlt} onError={onImageError} />
+            ) : (
+              <p className="v020-qr-dialog__image-state" role={imageState === 'error' ? 'alert' : 'status'} aria-live="polite">
+                {imageMessage ?? ''}
+              </p>
+            )}
+            {note && <p className="v020-qr-dialog__note">{note}</p>}
+            {(downloadAction || shareAction || retryAction || openImageAction) && (
+              <div className="v020-qr-dialog__actions">
+                {downloadAction && <ActionButton action={downloadAction} />}
+                {shareAction && <ActionButton action={shareAction} />}
+                {retryAction && <ActionButton action={retryAction} />}
+                {openImageAction && <ActionButton action={openImageAction} />}
+              </div>
+            )}
+          </div>
 
-          {deviceHint && <p className="v020-qr-dialog__device-hint" role="note">{deviceHint}</p>}
           {detailRows.map((item) => <dl className="v020-qr-dialog__detail" key={item.label}>
             <dt>{item.label}</dt>
             <dd>{item.value}</dd>
           </dl>)}
           {warning && <p className="v020-qr-dialog__warning" role="status">{warning}</p>}
-          {note && <p className="v020-qr-dialog__note">{note}</p>}
-
-          {(downloadAction || shareAction || retryAction || openImageAction) && (
-            <div className="v020-qr-dialog__actions">
-              {downloadAction && <ActionButton action={downloadAction} />}
-              {shareAction && <ActionButton action={shareAction} />}
-              {retryAction && <ActionButton action={retryAction} />}
-              {openImageAction && <ActionButton action={openImageAction} />}
-            </div>
-          )}
         </div>
       </section>
     </div>
@@ -156,11 +154,8 @@ export function QrDialogShell({
 
 function ActionButton({ action }: { action: QrDialogAction }) {
   return (
-    <div className="v020-qr-dialog__action-wrap">
-      <button className="v020-qr-dialog__action" type="button" disabled={action.disabled} onClick={action.onClick}>
-        {action.label}
-      </button>
-      {action.hint && <span className="v020-qr-dialog__action-hint">{action.hint}</span>}
-    </div>
+    <button className="v020-qr-dialog__action" type="button" disabled={action.disabled} onClick={action.onClick}>
+      {action.label}
+    </button>
   )
 }

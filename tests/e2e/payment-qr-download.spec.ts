@@ -10,7 +10,7 @@ const configuredQr = {
 
 async function openViewerPaymentDialog(page: import('@playwright/test').Page) {
   await signIn(page, 'viewer')
-  await page.getByRole('button', { name: 'Thanh Toán', exact: true }).click()
+  await page.locator('.overview-debt-card, .mobile-shopee-debt-card').getByRole('button', { name: 'Thanh Toán', exact: true }).click()
   return page.getByRole('dialog', { name: 'Thanh toán' })
 }
 
@@ -49,7 +49,7 @@ for (const { mimeType, extension } of [
     expect(signedImageUrl).toContain('/storage/v1/object/sign/payment-qr/viewer/qr-thanh-toan.png?token=mock')
     await expect(dialog.getByText(configuredQr.note)).toBeVisible()
     const downloadEvent = page.waitForEvent('download')
-    await dialog.getByRole('button', { name: 'Tải ảnh QR' }).click()
+    await dialog.getByRole('button', { name: 'DOWNLOAD QR', exact: true }).click()
     const download = await downloadEvent
 
     expect(fetchedUrl).toBe(signedImageUrl)
@@ -64,9 +64,16 @@ test('Viewer without a configured QR sees a useful empty state and no download a
   await page.goto(`http://127.0.0.1:${configuredPort + 2}/`)
 
   await signIn(page, 'viewer')
-  const debtCard = page.locator('.v020-debt-card').filter({ has: page.getByRole('heading', { name: 'Dư nợ Shopee' }) })
-  await expect(debtCard.getByText('Chưa có ảnh QR thanh toán.')).toBeVisible()
-  await expect(debtCard.getByRole('button', { name: 'Thanh Toán', exact: true })).toBeDisabled()
+  if ((page.viewportSize()?.width ?? 1280) < 761) {
+    const debtCard = page.locator('.mobile-shopee-debt-card')
+    await expect(debtCard.getByText('5.000 ₫')).toBeVisible()
+    await expect(debtCard.getByRole('button', { name: 'Thanh Toán', exact: true })).toBeDisabled()
+  } else {
+    const debtCard = page.locator('.overview-debt-card')
+    await expect(debtCard).toHaveAttribute('aria-label', 'Công Nợ Shopee')
+    await expect(debtCard.getByText('Admin chưa thiết lập QR thanh toán.')).toBeVisible()
+    await expect(debtCard.getByRole('button', { name: 'Thanh Toán', exact: true })).toBeDisabled()
+  }
   await expect(page.getByRole('dialog', { name: 'Thanh toán' })).toHaveCount(0)
 })
 
@@ -80,7 +87,7 @@ test('Viewer sees an accessible error when QR download fails', async ({ page }) 
 
   const dialog = await openViewerPaymentDialog(page)
   const signedImageUrl = await dialog.getByRole('img', { name: 'Ảnh QR thanh toán' }).getAttribute('src')
-  await dialog.getByRole('button', { name: 'Tải ảnh QR' }).click()
+  await dialog.getByRole('button', { name: 'DOWNLOAD QR', exact: true }).click()
   const error = dialog.getByRole('alert')
   await expect(error).toContainText('Không thể tải ảnh QR')
   const openImage = error.getByRole('link', { name: 'Mở ảnh QR trong tab mới' })

@@ -6,6 +6,7 @@ $localSupabase = Join-Path $localWorkspace 'supabase'
 $migrationDir = Join-Path $localSupabase 'migrations'
 $supabaseCli = Join-Path $projectRoot 'node_modules\.bin\supabase.CMD'
 $configSource = Join-Path $projectRoot 'supabase\local-dev\config.toml'
+$localInstallmentSeedPath = Join-Path $projectRoot 'supabase\local-dev\seed-installments.sql'
 $schemaSource = Join-Path $projectRoot 'supabase\schema.sql'
 $financialRpcMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261121130000_serialize_order_financial_rpcs.sql'
 $softDeleteMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261122100000_soft_delete_and_append_only_history.sql'
@@ -13,6 +14,23 @@ $installmentGuardsMigrationSource = Join-Path $projectRoot 'supabase\migrations\
 $orderCompletionRulesMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261122140000_enforce_order_completion_rules.sql'
 $profileAvatarMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261122120000_profile_avatars.sql'
 $perPlanQrMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261202110000_per_installment_plan_payment_qr.sql'
+$orderItemSnapshotMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261203173221_add_order_item_snapshot.sql'
+$createOrderWithSnapshotMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261203174519_create_order_with_snapshot.sql'
+$carryForwardCycleBalanceMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261203175647_carry_forward_order_cycle_opening.sql'
+$updateOrderDeliveryMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261203180501_update_order_for_delivery_atomic.sql'
+$orderIdempotencyMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261203181306_enforce_shopee_order_idempotency.sql'
+$optionalOrderImageMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261204183000_add_optional_order_item_image_url.sql'
+$orderCreateAttestationMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261205120000_require_order_create_attestation_and_idempotency.sql'
+$reportEmailMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261206110000_report_email_send_log.sql'
+$reportSnapshotMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261206130000_report_email_snapshot_and_retention.sql'
+$reportSnapshotAdminMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261206140000_report_email_admin_snapshot_and_stable_plan_order.sql'
+$profileSelectGrantMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261210180000_profiles_select_grant.sql'
+$viewerOrderVisibilityMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261211183000_hide_deleted_orders_from_viewer.sql'
+$authenticatedReadGrantsMigrationSource = Join-Path $projectRoot 'supabase\migrations\20261212000100_authenticated_read_grants.sql'
+$reportEmailFunctionSource = Join-Path $projectRoot 'supabase\functions\send-report\index.ts'
+$reportEmailRendererSource = Join-Path $projectRoot 'supabase\functions\send-report\report-email-content.ts'
+$reportSnapshotSource = Join-Path $projectRoot 'supabase\functions\send-report\report-snapshot.ts'
+$reportOriginSource = Join-Path $projectRoot 'supabase\functions\send-report\report-origin.ts'
 $legacyImportSqlPath = Join-Path $projectRoot 'supabase\local\import_legacy.sql'
 $legacyImportApplySqlPath = Join-Path $projectRoot 'supabase\local\import_legacy_apply.sql'
 $legacyImportMarker = Join-Path $localWorkspace '.legacy-import-v1.applied'
@@ -98,6 +116,25 @@ Copy-Item -LiteralPath $profileAvatarMigrationSource -Destination (Join-Path $mi
 Copy-Item -LiteralPath $installmentGuardsMigrationSource -Destination (Join-Path $migrationDir '20261122130000_installment_payment_guards.sql') -Force
 Copy-Item -LiteralPath $orderCompletionRulesMigrationSource -Destination (Join-Path $migrationDir '20261122140000_enforce_order_completion_rules.sql') -Force
 Copy-Item -LiteralPath $perPlanQrMigrationSource -Destination (Join-Path $migrationDir '20261202110000_per_installment_plan_payment_qr.sql') -Force
+Copy-Item -LiteralPath $orderItemSnapshotMigrationSource -Destination (Join-Path $migrationDir '20261203173221_add_order_item_snapshot.sql') -Force
+Copy-Item -LiteralPath $createOrderWithSnapshotMigrationSource -Destination (Join-Path $migrationDir '20261203174519_create_order_with_snapshot.sql') -Force
+Copy-Item -LiteralPath $carryForwardCycleBalanceMigrationSource -Destination (Join-Path $migrationDir '20261203175647_carry_forward_order_cycle_opening.sql') -Force
+Copy-Item -LiteralPath $updateOrderDeliveryMigrationSource -Destination (Join-Path $migrationDir '20261203180501_update_order_for_delivery_atomic.sql') -Force
+Copy-Item -LiteralPath $orderIdempotencyMigrationSource -Destination (Join-Path $migrationDir '20261203181306_enforce_shopee_order_idempotency.sql') -Force
+Copy-Item -LiteralPath $optionalOrderImageMigrationSource -Destination (Join-Path $migrationDir '20261204183000_add_optional_order_item_image_url.sql') -Force
+Copy-Item -LiteralPath $orderCreateAttestationMigrationSource -Destination (Join-Path $migrationDir '20261205120000_require_order_create_attestation_and_idempotency.sql') -Force
+Copy-Item -LiteralPath $reportEmailMigrationSource -Destination (Join-Path $migrationDir '20261206110000_report_email_send_log.sql') -Force
+Copy-Item -LiteralPath $reportSnapshotMigrationSource -Destination (Join-Path $migrationDir '20261206130000_report_email_snapshot_and_retention.sql') -Force
+Copy-Item -LiteralPath $reportSnapshotAdminMigrationSource -Destination (Join-Path $migrationDir '20261206140000_report_email_admin_snapshot_and_stable_plan_order.sql') -Force
+Copy-Item -LiteralPath $profileSelectGrantMigrationSource -Destination (Join-Path $migrationDir '20261210180000_profiles_select_grant.sql') -Force
+Copy-Item -LiteralPath $viewerOrderVisibilityMigrationSource -Destination (Join-Path $migrationDir '20261211183000_hide_deleted_orders_from_viewer.sql') -Force
+Copy-Item -LiteralPath $authenticatedReadGrantsMigrationSource -Destination (Join-Path $migrationDir '20261212000100_authenticated_read_grants.sql') -Force
+$localFunctionDir = Join-Path $localSupabase 'functions\send-report'
+New-Item -ItemType Directory -Force -Path $localFunctionDir | Out-Null
+Copy-Item -LiteralPath $reportEmailFunctionSource -Destination (Join-Path $localFunctionDir 'index.ts') -Force
+Copy-Item -LiteralPath $reportEmailRendererSource -Destination (Join-Path $localFunctionDir 'report-email-content.ts') -Force
+Copy-Item -LiteralPath $reportSnapshotSource -Destination (Join-Path $localFunctionDir 'report-snapshot.ts') -Force
+Copy-Item -LiteralPath $reportOriginSource -Destination (Join-Path $localFunctionDir 'report-origin.ts') -Force
 
 $dockerCli = Get-Command docker -ErrorAction SilentlyContinue
 if (-not $dockerCli) {
@@ -131,6 +168,17 @@ if ($migrationResult.ExitCode -ne 0) {
   Stop-WithMessage 'Could not apply pending local migrations. No database reset was run; inspect the migration error and local data before taking further action.'
 }
 
+Write-Host 'Applying idempotent local-only installment examples...'
+$localProjectId = [regex]::Match((Get-Content -LiteralPath (Join-Path $localSupabase 'config.toml') -Raw), '(?m)^project_id\s*=\s*"([^"]+)"').Groups[1].Value
+if ($localProjectId -cne 'shopee-lin-local') {
+  Stop-WithMessage 'The configured project is not the isolated Local Supabase project; sample data was not applied.'
+}
+$localDatabaseContainer = "supabase_db_$localProjectId"
+$sampleSeedResult = Invoke-LocalSqlFile $localInstallmentSeedPath $localDatabaseContainer
+if ($sampleSeedResult.ExitCode -ne 0) {
+  Stop-WithMessage 'Could not apply local sample installment data. Existing local data remains in place; no hosted project was targeted.'
+}
+
 if (Test-Path -LiteralPath $legacyImportSqlPath) {
   $generatedSql = [System.IO.File]::ReadAllText($legacyImportSqlPath, [System.Text.Encoding]::UTF8)
   if ($generatedSql -notmatch '(?is)^\s*begin\s*;' -or $generatedSql -notmatch '(?is)commit\s*;\s*(?:--[^\r\n]*)?\s*$') {
@@ -157,8 +205,8 @@ if (Test-Path -LiteralPath $legacyImportApplySqlPath) {
     Set-Content -LiteralPath $legacyImportMarker -Value 'legacy-import-v1' -Encoding ascii
   }
 } else {
-  Write-Host 'No local legacy import file was found; local Supabase will start with an empty ledger.'
-  Write-Host 'To include historical data, generate supabase/local/import_legacy.sql with scripts/import_legacy.py and rerun this command.'
+  Write-Host 'No local legacy import file was found; no one-time import was applied. Existing local rows are preserved.'
+  Write-Host 'A new local database will have an empty ledger. To import workbook data, generate supabase/local/import_legacy.sql and rerun this command.'
 }
 
 $statusResult = Invoke-SupabaseCli @('status', '--workdir', $localWorkspace, '--output', 'env')

@@ -16,9 +16,13 @@ Supabase Postgres is the source of truth. The supplied Excel workbook is a one-t
 
 ## 2026-11-21 — Branching and release
 
-Each application feature uses a `feature/...` branch; test-only infrastructure and QA work use a `test/...` branch. Both merge into `main`. A `release/vX.Y.Z` branch is cut from `main` for production deployment. Production deploys only from `release/*`; releases are tagged after deployment.
+This was the original process and is superseded by the 2026-12-06 release decision below. Keep it as historical context only.
 
-Protect `main` with pull requests, the passing `build-and-e2e` check, up-to-date branches, and resolved review conversations; block force-pushes and deletion. Do not require an approval because this repository has one maintainer. Protect release branches from direct pushes, force-pushes, and deletion. Limit the GitHub Pages environment to `release/*` branches.
+The current production branch and test gates are defined in [Release and environment process](release-process.md).
+
+## 2026-12-03 — Production hotfixes
+
+Use the expedited, production-safe procedure in [Production Hotfix Process](production-hotfix-process.md) for verified P0/P1 production defects. A hotfix starts from the deployed production tag, gets its own `hotfix/*` branch, and ships from a new immutable patch `release/*` branch cut from the same green commit. Never patch or force-push an existing release branch. Preserve the normal authorization, security, data-safety, production-smoke, and rollback requirements; urgent scope does not itself grant production deployment approval.
 
 ## 2026-11-21 — Browser testing
 
@@ -70,7 +74,7 @@ Use a vertical left navigation sidebar on desktop and a compact horizontal navig
 
 ## 2026-11-22 — No hard deletion and retained close history
 
-Application records are never hard-deleted. Admin can soft-delete an unpaid order only when it has no payment allocations; the row remains visible as “Đã Xóa”, is excluded from debt totals, and can be restored while its cycle is open. Orders with any allocation, including paid orders, use the cancellation/refund flow. Reopening a billing cycle marks its closing snapshot as reopened and retains it; a later close creates a new snapshot version. App database roles must not have direct DELETE access to business tables.
+Application records are never hard-deleted. Admin can soft-delete an unpaid order only when it has no payment allocations; the row remains visible to Admin as “Đã Xóa”, is excluded from debt totals, and can be restored while its cycle is open. Viewer cannot read or see soft-deleted orders. Orders with any allocation, including paid orders, use the cancellation/refund flow. Reopening a billing cycle marks its closing snapshot as reopened and retains it; a later close creates a new snapshot version. App database roles must not have direct DELETE access to business tables.
 
 The restore confirmation dialog shows the order description in a compact preview, explains that the restored order returns to **Chưa Thanh Toán**, and uses an X close control. Its actions remain easy to tap on mobile.
 
@@ -145,7 +149,7 @@ Render cycle filter options in a single-column scroll list. Put the checkbox at 
 
 ## 2026-11-22 — Admin deleted-order filter
 
-Always show the **Đã Xóa** status choice in the Admin order filter, including when there are currently no deleted orders. Viewer remains read-only and does not get this Admin-only filter choice unless retained deleted history is present in their order list.
+Always show the **Đã Xóa** status choice in the Admin order filter, including when there are currently no deleted orders. Viewer never receives soft-deleted orders from the database and does not have a deleted-order status filter.
 
 ## 2026-11-22 — Shopee completion and cancellation
 
@@ -193,6 +197,50 @@ PM implementation recommendation for v0.2.0 (not an additional customer-confirme
 
 Use **Ngày Giao** for the Admin Add Order date field as requested, and keep Add/Edit labels consistent. **PM data-safety recommendation:** preserve `placed_at` as the stored business date and billing-cycle assignment source; do not reinterpret historical values, reassign cycles, or add an actual-delivery timestamp in this UI-only change. Keep Orders list and Reports date headings neutral as **Ngày**. If the customer means the physical delivery event rather than the existing order date, that requires a separate date field and an approved history/cycle rule. While typing an amount, show only the raw digits with no live thousands separators; validate and store a positive whole-VND integer on save. On server-confirmed success, close Add Order, show a small right-side toast with exact text **“Vừa thêm 1 đơn hàng mới”**, and immediately show the new row and refresh affected totals without F5, regardless of prior filters. **PM interaction recommendation:** clear search/status filters and select the new order's cycle, preserving unrelated sort preferences. On backend error, close Add Order and show a right-side toast with exact text **“Thêm đơn hàng không thành công, vui lòng thử lại.”** Do not claim success or update the list/totals on failure. Client-side validation remains inline and keeps the dialog open.
 
+## 2026-12-03 — Retire Viewer Reports
+
+**Source:** Customer direction, approved by PM for v0.2.1: Viewer does not use Reports; preserve Admin Reports. Remove Reports from Viewer navigation and Overview detail links. A Viewer who enters `?tab=reports` directly, refreshes on that URL, or reaches it through browser history is routed to Orders and the URL is normalized to the Orders tab. Admin Report access and behavior remain unchanged. Keep billing-cycle context reachable through the existing Orders cycle filter/date range and per-plan contribution history through Installments; do not add a replacement Viewer report summary in this scope.
+
+## 2026-12-05 — Direct Viewer navigation and Sen Vườn identity
+
+**Source:** Customer's explicit correction and selected logo sample. Remove the “Xem chi tiết” dropdown/disclosure; show Orders and Trả Góp as direct Viewer navigation items. Preserve Overview, allowed-tab URL/history behavior, and the Viewer Reports redirect. Use the selected Sen Vườn lotus mark as the ShopeeLin identity, set the document/tab title to “ShopeeLin”, and provide a simplified favicon that remains recognizable at 16 px. This approves the selected logo direction and app title; it does not by itself approve a full app-wide palette replacement.
+
+## 2026-12-05 — New Report design review gate
+
+**Source:** Customer requested the Admin Reports tab to preview the email content and a send-confirmation popup; customer also asked for a designer mockup before development. A static desktop/mobile concept is available for review and is not application behavior; all displayed data is illustrative, and no email has been sent. Wait for customer review of that mockup before changing the Admin Reports page, removing Excel/PDF controls, or implementing email delivery. Provider selection, recipient addresses, authorization/privacy and send/error semantics remain separate technical decisions before real mail delivery.
+
+## 2026-12-05 — New Report UI approval
+
+**Source:** Customer reviewed the revised desktop/mobile New Report concept and approved UI development. Replace the Admin Reports content with a live-data email preview: show the existing Shopee outstanding total and outstanding amount per cycle, newest cycle first; show installment plans that still have a balance with total/paid/remaining and a progress bar; label the data refresh time; link to ShopeeLin instead of including a QR. Keep the separate Admin Reports tab and remove Excel/PDF export controls. Preserve cycle close/reopen access in a collapsed utility section. The “Gửi Báo Cáo” confirmation is UI only: until a provider, sender/domain, recipient source, server authorization, duplicate-send/error handling, and send-log retention are reviewed and implemented, confirmation must clearly say no email will be sent. This approval does not authorize a live send, provider integration, or email transmission.
+
+## 2026-12-06 — New Report confirmation mockup approval
+
+**Source:** Customer approved the recipient-toggle confirmation popup mockup. Implement its approved interaction with Admin and Viewer role toggles both enabled by default in every environment, allow selection only through those role-bound destinations, and show selected roles in the confirmation. UI implementation is recorded in `f4c6999` on `feature/v021-report-recipients`; focused E2E is pending/re-running. This design approval does not authorize or configure email delivery: the UI must continue to state that no email will be sent until provider, sender, secrets, authorization, duplicate-send/error handling, and retention are implemented and reviewed.
+
+## 2026-12-06 — New Report sender and delivery
+
+**Source:** Customer chose to send mail from the Admin's email. Use the Admin's own Gmail account through the Gmail API; a custom sending domain is not required. OAuth is authorized once by Admin and requests only `openid`, `email`, and `gmail.send`; verify the returned email identity matches the authenticated Admin profile. Do not read the inbox or accept arbitrary From/To addresses. Admin and Bé Lin role toggles remain on by default in every environment; a selected Viewer maps only to Bé Lin, not the Viewer test alias. Send separate emails to preserve recipient privacy. Generate report content server-side, compare it to the visible snapshot and reject stale/mismatched previews, require confirmation, and persist only a UUID, role names, status, safe error code, and timestamps for 90 days. Repeated request UUIDs never resend. OAuth secrets stay in Supabase Function Secrets. No live send or hosted migration/function deployment occurs until the independent database/security review and approved deployment path are complete. Current implementation and setup instructions are on `feature/v021-report-email`.
+
+## 2026-12-06 — v0.2.1 buyer-order link requirement reaffirmed
+
+**Source:** Current release goal supersedes the earlier 2026-12-05 decision to defer buyer-link fetching. Shopee URL extraction is P0 and blocks v0.2.1. Admin must be able to paste a buyer order link, review/edit extracted order data, and save only after confirmation. Local screenshot OCR remains the fallback. The official Shopee Open Platform `get_order_detail` is seller/shop-authorized and does not establish buyer purchase-history access; no supported buyer API/MCP is verified. Do not use the private `/api/v4` endpoint, browser cookies, or scraping. If no official buyer access path can be verified, report the blocker and do not mark release ready.
+
+## 2026-12-06 — Defer buyer-link extraction from v0.2.1 (superseded)
+
+**Source:** Customer clarified that the Shopee-link auto-extraction feature should be excluded from v0.2.1 rather than holding the whole version. This supersedes the preceding same-day release-blocker decision for v0.2.1 scope. Keep the current manual/local-OCR Add Order flow, with Admin review, in this release. Track buyer-link extraction as a separate future feature; no unsupported API, browser cookies, or scraping may be used.
+
+## 2026-12-06 — Reinstate buyer-link extraction as a v0.2.1 P0 gate
+
+**Source:** The active release goal supersedes the preceding scope deferral. Admin must be able to paste a Shopee buyer-order link, review/edit the extracted details, and save only after confirmation. Local screenshot OCR is a fallback, not a replacement for link extraction. The current candidate does not perform buyer-link lookup, and the official seller-side order API does not establish access to buyer purchase history. Do not use private endpoints, cookies, or scraping. Until an officially supported buyer-order access path is verified and the flow is implemented and tested, v0.2.1 is blocked from release.
+
+## 2026-12-06 — Defer buyer-link extraction from v0.2.1 (latest customer decision)
+
+**Source:** Customer confirmed the current approach is manual entry and OCR with Admin review; a Shopee URL is attached as reference only. Automatic extraction from buyer links is deferred to a future version and is not a v0.2.1 release gate. This supersedes the same-day decision above that made buyer-link extraction a P0 release blocker. Do not use private endpoints, cookies, scraping, or unsupported MCP/API access.
+
+## 2026-12-06 — Sen Vườn redesign and clean page routes
+
+**Source:** Customer approved the Sen Vườn PC and mobile mockups and clarified that the redesign applies to the whole application, with responsive layouts per device. Rework Overview, Orders, Installments, Reports, Accounts, Payment Settings, dialogs, and states using the lotus brand, mint/forest green, pink accents, and product/debt illustrations. Keep role-based menus and data behavior unchanged. Use `/` for Overview, `/orders-management`, `/installments-management`, `/report`, `/accounts-management`, and `/payments-management`; keep singular `/report`. Legacy `?tab=` links redirect to the corresponding clean path while preserving unrelated query/hash state for Supabase Auth. Vercel builds use the domain root by default; the manual legacy GitHub Pages fallback supplies its repository base path explicitly.
+
 ## 2026-12-03 — v0.2.0 release authorization
 
 The customer authorized the v0.2.0 production release and explicitly said not to wait for another confirmation during this release. This authorizes deployment when release gates pass; it does not waive migration safety, QA, security verification, or production smoke requirements.
@@ -200,3 +248,75 @@ The customer authorized the v0.2.0 production release and explicitly said not to
 ## 2026-12-03 — v0.3.0 mobile application direction
 
 The customer confirmed that v0.3.0 will focus on a mobile application. Keep native app scope out of v0.2.0 so its Viewer UI refresh and bug fixes can ship independently. Treat Android APK as the initial planning assumption based on the customer's earlier Android build question; confirm platform coverage, distribution/update path, authentication/session behavior, and mobile QR handoff during v0.3.0 discovery before implementation.
+
+## 2026-12-06 — Vercel production branch and release E2E gates
+
+This supersedes the 2026-11-21 branch decision for future releases. Feature and test branches merge into `main` by pull request. Every personal-branch-to-`main` pull request must pass the full `build-and-e2e` suite. Create `release/vX.Y.Z` from the accepted `main` tree when the version is ready; do not run E2E again just because the same tree has a new branch name. Promote that unchanged candidate to the protected `release/production` branch by pull request, without rerunning full E2E. If application code needs to change, return it through a personal branch and a full-E2E-checked PR to `main` before cutting the candidate again.
+
+Vercel Production tracks only `release/production`; all other Git branches use Vercel Preview and Supabase Staging. Production promotion requires the candidate review and explicit customer authorization. Supabase migrations are applied separately because neither Supabase project has a GitHub integration. GitHub Pages is retained only as a manually triggered fallback from `release/production`, not as an automatic candidate or production deploy target.
+
+## 2026-12-08 — Local-first review and hidden test login
+
+Keep Local, Staging, and Production as separate environments. The customer tests the Local candidate first; do not deploy or configure this candidate on Staging until the customer confirms Local is stable. The ordinary email/password form remains the initial login screen. Five activations of the ShopeeLin logo reveal test-account choices. Local choices authenticate only against loopback Supabase. Staging choices use real Supabase Staging Auth accounts through `POST /api/staging-login`; the function is Preview-only, maps only fixed Admin/Viewer roles, verifies the resulting profile role, and never returns account credentials. This shortcut is only a discovery/UI convenience, not authorization; Supabase Auth and RLS remain authoritative. Keep Vercel Preview Deployment Protection enabled. Never enable the shortcut in Production.
+
+## 2026-12-08 — Simplify Viewer QR dialog and desktop account actions
+
+The Viewer installment QR dialog should prioritize the QR image. Do not duplicate the remaining balance, fixed QR amount, or transfer note in separate rows, and remove instructional paragraphs under the image/actions. Keep essential warning/error feedback and the post-transfer confirmation note. Label the actions **DOWNLOAD QR** and **SHARE QR**. Clicking the backdrop closes the QR dialog; clicking inside does not. Do not draw the dialog container's focus outline; retain a visible keyboard-focus indicator on the close control. On desktop, show Viewer profile-edit and sign-out actions persistently in the sidebar; retain the compact mobile account control.
+
+## 2026-12-08 — Viewer debt overview and payment access
+
+Make **Công Nợ Shopee** a section heading with **Xem Tất Cả** routing to Orders. Keep the Shopee payment QR action directly available from the Viewer Orders unpaid-total card, so the Viewer does not need to return to Overview. Include **Kỳ Hiện Tại** inside the desktop debt card. Remove the redundant orange “S” icon and align debt details to the left. Short UI labels use Title Case; descriptive sentences use ordinary sentence capitalization.
+
+On Viewer desktop Overview, render each installment product as a full-width row with a large square image area; retain compact square thumbnails on mobile. The installment QR action sits inline with the product status in the existing heading row so it does not add a separate row or increase card height. Keep the payment label visible on wide desktop and collapse it to an icon with an accessible name at narrower desktop widths. The Viewer Shopee payment action is also directly available on Overview and Orders.
+
+## 2026-12-08 — Direct payment actions on Viewer Overview
+
+Supersedes the previous restriction that only Orders expose payment actions. Add a **Thanh Toán** action to the Viewer Shopee debt card and each outstanding installment product card in Overview, using the QR associated with that debt type or installment plan. Keep the existing Orders unpaid-total action. Disable each action when the corresponding amount is zero or its QR is unavailable. Rename Overview section links from **Xem Tất Cả** to **Xem Chi Tiết**. In the desktop Viewer sidebar, put the profile avatar and display name/role in a two-column row; left-align the role with the name and keep it clear of the avatar.
+
+## 2026-12-08 — Viewer account card under the brand
+
+Supersedes the Viewer desktop profile-at-footer layout. Place a shared Admin/Viewer account card directly below the ShopeeLin logo in the sidebar. Keep the avatar on the left; show the display name and role badge with a crown for Admin or eye for Viewer; put a full-width **Đăng Xuất** button below. Remove the separate **Hồ Sơ** button and open the profile editor when the avatar is clicked. Do not show a greeting. Keep the compact mobile header and its avatar-to-profile action. Default Admin and Tester Quèn portraits are male chibi illustrations; Bé Lin's default portrait is the female chibi illustration.
+
+## 2026-12-09 — Shared navigation tab states
+
+Use one shared tab-state palette for Admin and Viewer: neutral inactive tabs, a subtle mint hover state, mint active fill with forest text and a green leading marker, and a separate visible keyboard focus outline. Active hover must remain visually consistent with active, and disabled tabs must not receive hover treatment. Do not use the orange active treatment for one role while the other role uses green.
+
+## 2026-12-09 — Local installment image examples
+
+In Local development only, show the supplied S25 Ultra, MacBook Pro, and VinFast Feliz product image URLs for matching installment names. Keep the examples out of Staging/Production and outside the financial schema; show the generic illustration if a remote image cannot load. The current Local MacBook plan is named **Macbook Pro 2027**, so match the family name instead of changing its financial record to fit the supplied 2026 product link.
+
+## 2026-12-09 — Compact installment QR dialog
+
+Keep the Viewer installment QR dialog compact at desktop widths and align its post-transfer note and action row to the QR image column. On narrow screens, that column shrinks to available dialog width; preserve button touch targets and wrapping.
+
+## 2026-12-09 — Avoid repeating transfer note on Viewer installment cards
+
+Do not display the read-only transfer note in Viewer installment cards. The associated QR image already contains it; keep QR data access and note extraction available to Admin in the QR settings preview.
+
+## 2026-12-09 — Simplify Orders heading and totals context
+
+Use **Quản Lý Đơn Hàng** as the Orders page's main heading without a separate **Quản Lý** eyebrow. Keep only the concise applied-cycle value above the paid/unpaid totals (for example, **2 Kỳ Đã Chọn**); remove the generic “Tổng theo kỳ áp dụng” label and the explanation that the totals are independent of search/status filters. The figures still follow the applied cycle filter and exclude deleted/cancelled orders as defined above.
+
+## 2026-12-09 — Title Case for overview and installment labels
+
+Render the Overview heading as **Tổng Quan Tài Chính**. On the Viewer Trả Góp page, use **Trả Góp** as the main title without the **Khoản Riêng** eyebrow. Short headings, labels, statuses, and counters use Title Case (for example, **Đang Trả Góp**, **Tiến Độ Góp**, and **Lịch Sử Góp**); descriptive sentences remain in sentence case.
+
+## 2026-12-09 — Role-specific Orders and Installments routes
+
+The customer clarified that Viewer should not use Admin's `-management` routes and proposed explicit role paths. Use `/orders/viewer` and `/installments/viewer` for Viewer, and `/orders/admin` and `/installments/admin` for Admin. Admin-only pages retain `/report`, `/accounts-management`, and `/payments-management`. After role resolution, normalize mismatched role paths and previous `*-management` detail URLs to the signed-in role's canonical path, preserving unrelated query/hash state. Paths select navigation only and never grant permissions; server-side authorization and Supabase RLS remain authoritative.
+
+On successful sign-out from a role-specific Orders or Installments route, reset the logical tab and browser path to Overview (`/`). This prevents the next session from inheriting the prior user's selected tab; preserve direct-link destinations when a user signs in before any prior session.
+
+## 2026-12-10 — Compact product metadata in Orders
+
+Show product name first, then concise `Loại: …` and `SL: …` metadata for structured item snapshots and for legacy descriptions only when the product name, `Phân loại hàng`, variant, and trailing quantity can be parsed unambiguously. Keep ambiguous legacy text intact; do not guess product boundaries or discard original details.
+
+## 2026-12-12 — Overview Shopee debt across all cycles and roles
+
+The Overview Shopee debt amount represents the sum of remaining balances on every order whose status is **Chưa Thanh Toán**, across all billing cycles, for both Admin and Viewer and on mobile and desktop. For each order, remaining balance is amount less recorded allocations, clamped at zero. Exclude paid, cancelled, and soft-deleted orders. Do not offset this display metric by the global opening-credit or another signed ledger entry. The “Kỳ Hiện Tại” label/date is informational only and does not filter the total. This supersedes the 2026-12-11 Viewer-only scope.
+
+On mobile, combine debt and current-cycle information into one card. Place the full-width **Thanh Toán** action below the amount and show the latest cycle label/date in a read-only subsection. Preserve stored payments, allocations, and ledger entries.
+
+## 2026-12-12 — Sen Vườn major-release version and patch policy
+
+The customer corrected the prior release number: the Sen Vườn redesign replaces the previous application experience and is a major release. Its target version is **v2.0.0**, not v0.2.1. Use `v[Major].[Minor].[Patch]`: increment Major for a replacement/big product generation and reset Minor/Patch to zero; increment Minor for a feature update and reset Patch to zero; increment Patch for small fixes and hotfixes. A hotfix always starts from the exact deployed Production commit and creates a new hotfix/release candidate; it never rewrites an existing release branch. If a Production hotfix is needed while a major candidate is in progress, Tech Lead must select a non-colliding version path and preserve both release identities.
