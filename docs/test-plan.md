@@ -595,3 +595,16 @@ These Playwright cases intercept Supabase Auth, PostgREST, RPC, and Storage. The
 - Read-only Staging query confirmed one `auth.users` row and one `profiles` row for each of `admin` and `viewer`; it returned counts only, no identifiers. This proves account/profile existence, not password validity or hosted Admin authorization. Viewer login remains user-confirmed. Admin quick-login still returns HTTP 503 before Supabase Auth because Preview lacks the Admin email/password variables; the earlier provisioning/secret update was rejected before execution.
 - Read-only Production smoke on 2026-12-12: `https://shopeelin.vercel.app/` returned HTTP 200, but referenced `/shopee-lin/assets/index-*.js` and `.css` returned 404; `/orders/viewer` and `/installments/viewer` returned 404. No Production configuration or data was changed.
 - Customer Local review is complete. Remaining release gates include Admin Preview Auth/authorization, report-mail OAuth/send-log/Edge/Cron and a lower-environment delivery, physical Samsung S23 Ultra QR/touch, a green exact-head candidate CI after the ACL update, protected integration/release promotion, and separately authorized Production asset/direct-route smoke. Production remains unchanged.
+
+### 2026-12-12 — Supplemental Staging-login unit coverage and exact-candidate full E2E
+
+- Test-only branch `test/v021-staging-login-coverage` is based on candidate HEAD `91c54e9246aa617c06e662942b70011192cb9234`. Added 9 mocked tests for `api/staging-login.ts` and a CI step for `pnpm test:unit`; candidate application/API source is identical and unchanged.
+- `pnpm test:unit`: **81/81 passed**. `pnpm test:bundle`: passed. `pnpm test:e2e`: **744 passed, 30 conditional skips, 0 failed / 774 configured**, 12.5 minutes. Playwright `.last-run.json` reports `passed`, no failed tests. Artifacts: sibling test worktree `C:\Users\tuank\.codex\worktrees\v021-staging-login-coverage\ShopeeLin\test-results`.
+- Diff fingerprints: `.github/workflows/quality.yml` `44c875def1c88e9762263ca5973d9a01a7f3b512`; `tests/unit/staging-login.test.ts` `a0bb8946cb30748d680658aa4fdc4895b63ee588`. Git diff check passes. Changes are uncommitted/unpushed; local evidence is not CI evidence.
+- Existing candidate remote evidence is still PR #79 run `48845461673` at `91c54e9`; PR is Draft/Open with no review decision. Supplemental unit coverage has not yet run in GitHub Actions.
+- Conditional skips: existing local OCR and performance gates. Remaining live/manual release gates are listed in implementation notes and the release checklist; passing mocked E2E does not satisfy hosted Auth/RLS/email, physical-device, or Production gates.
+
+### 2026-12-12 — Staging service gate evidence
+
+- Read-only checks targeted Supabase Staging ref `ipxmczbyrcwlturnevbv`: `send-report` Function is ACTIVE, version 1, JWT verification enabled. Required Gmail secret *names* are absent: `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`; no values were read.
+- Staging currently has 0 orders, 0 payments, 0 installment plans. Ledger includes `20261211183000` and `20261212000100`, while `20261210180000` remains absent due to previously documented history drift. `SET ROLE` impersonation is unavailable through the read-only CLI path. No remote data/config changed; live RLS row isolation remains unverified.
