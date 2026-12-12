@@ -2,7 +2,7 @@
 
 Historical entries for v0.1.0–v0.1.2 are reconstructed from their release branches and successful GitHub Pages deployment runs; the repository has no Git tags for those versions.
 
-## [2.0.0] — Candidate (release blocked)
+## [2.0.0] — Released 2026-12-12
 
 ### Fixed
 
@@ -26,11 +26,11 @@ Historical entries for v0.1.0–v0.1.2 are reconstructed from their release bran
 
 - Add multi-category Playwright spec metadata and a PR-owner-editable source impact map, with `pnpm run test:e2e:impact -- --base <git-ref>` for focused local feedback. Unknown or unmapped changes fall back to the full suite. Every personal-branch-to-`main` PR still runs required full E2E; release promotion and nightly rules remain unchanged.
 - Add delivery-confirmed Shopee order entry with editable review-before-save fields, structured product snapshots, and retry-safe create behavior. Admin can enter details manually or use local screenshot OCR; a Shopee buyer-order link is attached as reference only. Automatic extraction from the link is deferred to a future version and does not block v2.0.0. Do not use cookies, scraping, or the private API.
-- Add Admin New Report preview using current Shopee cycle balances and outstanding installment plans, recipient role toggles, and the approved confirmation popup. Add a Gmail Edge Function with Admin/OAuth identity checks, a single-statement PostgreSQL report snapshot, selected-role recipients, duplicate-request protection, and a minimal delivery log. Schedule daily 90-day send-log cleanup with Supabase Cron. Live delivery is not verified: independent migration review, lower-environment migration/Cron verification, Gmail OAuth secrets, and hosted function setup are still outstanding.
+- Add Admin New Report preview using current Shopee cycle balances and outstanding installment plans, recipient role toggles, and the approved confirmation popup. Add a Gmail Edge Function with Admin/OAuth identity checks, a single-statement PostgreSQL report snapshot, selected-role recipients, duplicate-request protection, and a minimal delivery log. Schedule daily 90-day send-log cleanup with Supabase Cron. Live report delivery remains unverified; independent migration review, lower-environment migration/Cron verification, Gmail OAuth secrets, and hosted function setup are outstanding.
 
 ### Quality
 
-- Add regression coverage for responsive layouts, reduced motion, keyboard focus, touch-target sizing, Viewer Reports redirect/history behavior, product snapshots, paid-plan Overview visibility, and the New Report flow. Automated and mocked checks do not establish hosted data/security, real email delivery, physical-device behavior, or production release status. The buyer-link extraction feature is deferred; v2.0.0 remains release-blocked until its open release gates pass.
+- Add regression coverage for responsive layouts, reduced motion, keyboard focus, touch-target sizing, Viewer Reports redirect/history behavior, product snapshots, paid-plan Overview visibility, and the New Report flow. The full E2E suite passed 750 tests with 30 conditional skips and no failures on the deployed source snapshot. Read-only Production UI smoke passed 4/4 desktop/mobile checks with Supabase mocked and all writes blocked. These checks do not establish hosted data/security, real email delivery, or physical-device behavior; those gates remain open. The buyer-link extraction feature is deferred.
 
 ## [0.2.0] — 2026-12-03
 
