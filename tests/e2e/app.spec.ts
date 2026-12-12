@@ -144,7 +144,7 @@ test('sidebar is a distinct panel with profile and version in its footer', async
     await expect(drawer.getByText('Bé Kịt Thần Kỳ')).toBeVisible()
     await expect(drawer.getByText('Admin', { exact: true })).toBeVisible()
     await expect(drawer.getByRole('button', { name: 'Đăng Xuất', exact: true })).toBeVisible()
-    await expect(drawer.getByText('v0.2.1', { exact: true })).toBeVisible()
+    await expect(drawer.getByText('v2.0.0', { exact: true })).toBeVisible()
     await drawer.getByRole('button', { name: 'Đóng menu' }).click()
     return
   }
@@ -152,7 +152,7 @@ test('sidebar is a distinct panel with profile and version in its footer', async
   const profile = sidebar.locator('.sidebar-user-card')
   const profileName = sidebar.locator('.sidebar-user-meta > strong')
   const profileRole = sidebar.locator('.sidebar-user-role')
-  const version = sidebar.getByText('v0.2.1', { exact: true })
+  const version = sidebar.getByText('v2.0.0', { exact: true })
   await expect(sidebar).toHaveCSS('border-radius', '24px')
   expect(await sidebar.evaluate((element) => getComputedStyle(element).backgroundImage)).toContain('linear-gradient')
   await expect(profile).toBeVisible()

@@ -155,7 +155,7 @@ export function LocalDesignPreview() {
         <button type="button" className="preview-brand" aria-label="ShopeeLin - Tổng Quan" onClick={() => navigate('overview')}><BrandLogo size="regular" /></button>
         <PreviewNav items={visibleNav} page={page} onNavigate={navigate} role={role} />
         <ProfilePanel person={currentPerson} />
-        <span className="preview-version">v0.2.1</span>
+        <span className="preview-version">v2.0.0</span>
       </aside>
 
       <header className="preview-mobile-header">
@@ -181,7 +181,7 @@ export function LocalDesignPreview() {
       <aside ref={drawerRef} className="preview-drawer" role="dialog" aria-modal="true" aria-label="Menu ShopeeLin" tabIndex={-1} onKeyDown={trapDialogFocus}>
         <header><button type="button" className="preview-brand" onClick={() => navigate('overview')}><BrandLogo size="compact" /></button><button ref={drawerCloseRef} type="button" className="preview-drawer-close" aria-label="Đóng menu" onClick={closeDrawer}><X size={22} /></button></header>
         <PreviewNav items={visibleNav} page={page} onNavigate={navigate} role={role} />
-        <div className="preview-drawer-bottom"><ProfilePanel person={currentPerson} compact /><button type="button" className="preview-logout" disabled><LogOut size={19} />Đăng Xuất <small>Chỉ minh họa</small></button><span className="preview-version">v0.2.1</span></div>
+        <div className="preview-drawer-bottom"><ProfilePanel person={currentPerson} compact /><button type="button" className="preview-logout" disabled><LogOut size={19} />Đăng Xuất <small>Chỉ minh họa</small></button><span className="preview-version">v2.0.0</span></div>
       </aside>
     </div>}
     {emailModalOpen && <IllustrativeEmailDialog closeRef={emailCloseRef} onClose={() => { setEmailModalOpen(false); window.requestAnimationFrame(() => emailTriggerRef.current?.focus()) }} onKeyDown={trapDialogFocus} onConfirm={() => { setEmailModalOpen(false); setEmailPreviewMessage('Đã xem mẫu xác nhận. Không có email nào được gửi.'); window.requestAnimationFrame(() => emailTriggerRef.current?.focus()) }} />}

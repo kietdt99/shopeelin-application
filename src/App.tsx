@@ -565,7 +565,7 @@ export default function App() {
           <TabButton active={tab === 'payment-settings'} onClick={() => navigateToTab('payment-settings')} icon={<QrCode size={18} />} label="Quản Lý Thanh Toán" />
         </nav> : <ViewerNavigation tab={displayTab} onNavigate={navigateToTab} />}
         <div className="sidebar-footer">
-          <span className="app-version">v0.2.1</span>
+          <span className="app-version">v2.0.0</span>
         </div>
       </aside>
 
@@ -1044,7 +1044,7 @@ function MobileNavigationDrawer({ profile, activeTab, isAdmin, onClose, onNaviga
     }}>
       <div className="mobile-drawer-heading"><BrandLogo size="compact" /><button ref={closeRef} type="button" className="mobile-drawer-close" aria-label="Đóng menu" onClick={onClose}><X size={22} /></button></div>
       <nav aria-label="Điều hướng chính">{links.map(({ tab, label, icon }) => <button type="button" key={tab} className={`mobile-drawer-link${activeTab === tab ? ' active' : ''}`} aria-current={activeTab === tab ? 'page' : undefined} onClick={() => onNavigate(tab)}>{icon}<span>{label}</span><ChevronRight size={18} className="mobile-drawer-chevron" /></button>)}</nav>
-      <div className="mobile-drawer-footer"><div className="mobile-drawer-profile"><SignedProfileAvatar profile={profile} className="mobile-drawer-avatar" /><span><strong>{profile.full_name}</strong><small>{profile.role === 'admin' ? 'Admin' : 'Viewer'}</small></span></div><button type="button" className="mobile-drawer-signout" onClick={onSignOut}><LogOut size={20} />Đăng Xuất</button><span className="app-version">v0.2.1</span></div>
+      <div className="mobile-drawer-footer"><div className="mobile-drawer-profile"><SignedProfileAvatar profile={profile} className="mobile-drawer-avatar" /><span><strong>{profile.full_name}</strong><small>{profile.role === 'admin' ? 'Admin' : 'Viewer'}</small></span></div><button type="button" className="mobile-drawer-signout" onClick={onSignOut}><LogOut size={20} />Đăng Xuất</button><span className="app-version">v2.0.0</span></div>
     </aside>
   </div>
 }

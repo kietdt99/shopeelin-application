@@ -1,5 +1,21 @@
 # Implementation plan
 
+## v2.0.0 current release objective — 2026-12-12
+
+- The customer corrected the prior version number: the Sen Vườn replacement is a major release, so the target is **v2.0.0**, not v0.2.1. Adopt `v[Major].[Minor].[Patch]`: big product redesigns increment Major and reset Minor/Patch; ordinary feature updates increment Minor and reset Patch; small fixes/hotfixes increment Patch.
+- PR #79 integrated the reviewed Sen Vườn candidate to `main` at `348325700f324f8b524c4d56cd3ce739d78e9b27`. Its tree matches tested merge commit `1410b06e61642a7342f0b27a8c16bbc9f54571d5`; exact candidate CI passed 744, 30 conditional skips, 0 failed / 774. Follow-up version metadata/changelog/test updates are being made on `feature/v2.0.0-sen-vuon-release` and require their own focused, build, and full E2E checks.
+- Do not modify the pre-existing remote `release/v0.2.1` branch: it is an unprotected stale pointer at `2d51ea7`, with no PR, tag, or published release found. Create `release/v2.0.0` only from the accepted main tree after version changes and QA pass.
+- [x] Customer reviewed the prior candidate on Local mobile and desktop, including the 7,920,769 VND all-cycle debt figure and Viewer exclusion of deleted orders.
+- [x] Integrate PR #79 to `main`; no Production deployment occurred. Current Vercel main Preview is Ready at `https://shopeelin-cshud0bh4-kiet-dos-projects-5487deb1.vercel.app`, but SSO prevents unauthenticated route smoke from proving app behavior.
+- [ ] Change package/footer/UI/preview labels and version assertions from `0.2.1` to `2.0.0`; keep historical v0.2.1 notes as history, not as the current release target.
+- [ ] Update the candidate CHANGELOG section to 2.0.0 and, immediately after authorized release, replace “Candidate (release blocked)” with the actual release date and final verified evidence.
+- [ ] Re-run version-focused tests, build, and full E2E sequentially on the exact versioned tree. Any UI source change reopens Local customer review under the Local-first process.
+- [ ] Resolve hosted gates: Preview Admin Auth, actual Viewer/Admin row isolation on suitable Staging data, lower-environment Gmail OAuth/report delivery, and physical Samsung S23 Ultra QR/touch review.
+- [ ] Reconfirm Production asset/direct-route defect and severity. Use the hotfix process only if the Tech Lead confirms P0/P1; hotfix from the exact deployed Production commit and create a new patch release, never overwrite a release branch. Avoid version collisions with the v2.0.0 major candidate.
+- [ ] After acceptance, cut immutable `release/v2.0.0` from the unchanged tested `main` tree and prepare a separate PR to `release/production`. Do not merge that promotion or deploy Production without fresh explicit authorization. Production smoke and post-release changelog/date remain required.
+
+## Superseded v0.2.1 release plan — retained as historical context
+
 ## v0.2.1 current release objective — 2026-12-06
 
 - [x] Implement Admin Gmail report delivery in the candidate: JWT-verified Edge Function, server-side report assembly and stale-preview guard, role-bound separate recipients, UUID duplicate protection, and 90-day role-only log. Sender is the Admin's own Gmail account, confirmed by the customer. See `docs/report-email-setup.md`.

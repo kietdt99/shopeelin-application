@@ -2,7 +2,7 @@
 
 Historical entries for v0.1.0–v0.1.2 are reconstructed from their release branches and successful GitHub Pages deployment runs; the repository has no Git tags for those versions.
 
-## [0.2.1] — Candidate (release blocked)
+## [2.0.0] — Candidate (release blocked)
 
 ### Fixed
 
@@ -13,24 +13,24 @@ Historical entries for v0.1.0–v0.1.2 are reconstructed from their release bran
 ### Changed
 
 - Redesign the full application for Admin and Viewer around the approved Sen Vườn PC and mobile mockups, with responsive layouts across Overview, Orders, Installments, Reports, Accounts, Payment Settings, forms, dialogs, and states.
-- Use `/` for Overview and clean routes `/orders-management`, `/installments-management`, `/report`, `/accounts-management`, and `/payments-management`; legacy `?tab=` links normalize to these paths.
+- Use `/` for Overview, role-specific `/orders/viewer`, `/orders/admin`, `/installments/viewer`, and `/installments/admin` routes, plus Admin-only `/report`, `/accounts-management`, and `/payments-management`; legacy detail routes and `?tab=` links normalize after role resolution.
 - Use Vercel root-host paths by default and explicitly set the repository base path only for the retained manual GitHub Pages fallback.
 - Remove Reports from Viewer navigation and redirect Viewer Reports deep links/history to Orders; keep the Admin Báo Cáo tab and replace its old report/export view with the live-data New Report preview.
 - Hide fully paid installment plans from Viewer Overview while keeping their records and contribution history available in Trả Góp.
 - Apply the selected Sen Vườn logo, ShopeeLin tab title, and mint/pink Viewer colors to distinguish Shopee debt from installment balances.
 - Remove duplicate Viewer detail shortcuts so Orders and Trả Góp remain direct navigation items.
 - Remove the Admin Excel/PDF export controls. Add the approved confirmation and Gmail delivery implementation; live sending still requires Admin OAuth secrets and hosted function/migration setup.
-- Update the application footer and package metadata to version `0.2.1`.
+- Update the application footer and package metadata to version `2.0.0` for the Sen Vườn major redesign.
 
 ### Added
 
 - Add multi-category Playwright spec metadata and a PR-owner-editable source impact map, with `pnpm run test:e2e:impact -- --base <git-ref>` for focused local feedback. Unknown or unmapped changes fall back to the full suite. Every personal-branch-to-`main` PR still runs required full E2E; release promotion and nightly rules remain unchanged.
-- Add delivery-confirmed Shopee order entry with editable review-before-save fields, structured product snapshots, and retry-safe create behavior. Admin can enter details manually or use local screenshot OCR; a Shopee buyer-order link is attached as reference only. Automatic extraction from the link is deferred to a future version and does not block v0.2.1. Do not use cookies, scraping, or the private API.
+- Add delivery-confirmed Shopee order entry with editable review-before-save fields, structured product snapshots, and retry-safe create behavior. Admin can enter details manually or use local screenshot OCR; a Shopee buyer-order link is attached as reference only. Automatic extraction from the link is deferred to a future version and does not block v2.0.0. Do not use cookies, scraping, or the private API.
 - Add Admin New Report preview using current Shopee cycle balances and outstanding installment plans, recipient role toggles, and the approved confirmation popup. Add a Gmail Edge Function with Admin/OAuth identity checks, a single-statement PostgreSQL report snapshot, selected-role recipients, duplicate-request protection, and a minimal delivery log. Schedule daily 90-day send-log cleanup with Supabase Cron. Live delivery is not verified: independent migration review, lower-environment migration/Cron verification, Gmail OAuth secrets, and hosted function setup are still outstanding.
 
 ### Quality
 
-- Add regression coverage for responsive layouts, reduced motion, keyboard focus, touch-target sizing, Viewer Reports redirect/history behavior, product snapshots, paid-plan Overview visibility, and the New Report flow. Automated and mocked checks do not establish hosted data/security, real email delivery, physical-device behavior, or production release status. The buyer-link extraction feature is deferred; v0.2.1 remains release-blocked only by its other open release gates.
+- Add regression coverage for responsive layouts, reduced motion, keyboard focus, touch-target sizing, Viewer Reports redirect/history behavior, product snapshots, paid-plan Overview visibility, and the New Report flow. Automated and mocked checks do not establish hosted data/security, real email delivery, physical-device behavior, or production release status. The buyer-link extraction feature is deferred; v2.0.0 remains release-blocked until its open release gates pass.
 
 ## [0.2.0] — 2026-12-03
 
