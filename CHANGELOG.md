@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.0.1] — Hotfix candidate
+
+### Fixed
+
+- Keep existing Orders data visible when Production has not yet received the additive `item_snapshot` column migration; legacy orders display from their stored descriptions until the column is available.
+
 Historical entries for v0.1.0–v0.1.2 are reconstructed from their release branches and successful GitHub Pages deployment runs; the repository has no Git tags for those versions.
 
 ## [2.0.0] — Candidate (release blocked)

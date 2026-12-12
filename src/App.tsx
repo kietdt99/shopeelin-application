@@ -66,6 +66,32 @@ type InstallmentPlanWithQr = InstallmentPlan & { payment_qr_image_path: string |
 type InstallmentQrLoadState = { status: 'missing' | 'loading' | 'error'; url: '' } | { status: 'ready'; url: string }
 type InstallmentQrNoteState = QrTransferNoteResult | { status: 'loading'; note: '' }
 
+function isMissingOrderSnapshotColumn(error: { code?: string; message?: string } | null) {
+  return Boolean(error
+    && ['42703', 'PGRST204'].includes(error.code ?? '')
+    && (error.message ?? '').includes('item_snapshot'))
+}
+
+async function loadOrdersWithSnapshotCompatibility(client: NonNullable<typeof supabase>) {
+  const currentSchemaResult = await client.from('orders')
+    .select('id,placed_at,description,notes,shopee_order_url,amount,status,billing_cycle_id,deleted_at,item_snapshot')
+    .order('placed_at', { ascending: false })
+
+  if (!isMissingOrderSnapshotColumn(currentSchemaResult.error)) return currentSchemaResult
+
+  // Existing production databases may not yet have the additive snapshot migration.
+  // Retry the legacy columns so missing optional product details do not hide financial history.
+  const legacySchemaResult = await client.from('orders')
+    .select('id,placed_at,description,notes,shopee_order_url,amount,status,billing_cycle_id,deleted_at')
+    .order('placed_at', { ascending: false })
+
+  if (legacySchemaResult.error || !legacySchemaResult.data) return legacySchemaResult
+  return {
+    ...legacySchemaResult,
+    data: legacySchemaResult.data.map((order) => ({ ...order, item_snapshot: null })),
+  }
+}
+
 async function readQrTransferNoteFromUrl(url: string): Promise<InstallmentQrNoteState> {
   const controller = new AbortController()
   const timeoutId = window.setTimeout(() => controller.abort(), 8000)
@@ -308,7 +334,7 @@ export default function App() {
     const profilePromise = client.from('profiles').select('id,email,full_name,role,avatar_path').eq('id', user.id).single()
     const dataPromise = Promise.all([
       client.from('profiles').select('id,email,full_name,role').order('role').order('full_name'),
-      client.from('orders').select('id,placed_at,description,notes,shopee_order_url,amount,status,billing_cycle_id,deleted_at,item_snapshot').order('placed_at', { ascending: false }),
+      loadOrdersWithSnapshotCompatibility(client),
       client.from('payments').select('id,paid_at,amount,note').order('paid_at', { ascending: false }),
       client.from('installment_summary').select('id,name,total_amount,total_paid,payment_qr_image_path'),
       client.from('billing_cycles').select('*').order('starts_on', { ascending: false }),
@@ -555,7 +581,7 @@ export default function App() {
           <TabButton active={tab === 'payment-settings'} onClick={() => navigateToTab('payment-settings')} icon={<QrCode size={18} />} label="Quản Lý Thanh Toán" />
         </nav> : <ViewerNavigation tab={displayTab} onNavigate={navigateToTab} />}
         <div className="sidebar-footer">
-          <span className="app-version">v2.0.0</span>
+          <span className="app-version">v2.0.1</span>
         </div>
       </aside>
 
@@ -1034,7 +1060,7 @@ function MobileNavigationDrawer({ profile, activeTab, isAdmin, onClose, onNaviga
     }}>
       <div className="mobile-drawer-heading"><BrandLogo size="compact" /><button ref={closeRef} type="button" className="mobile-drawer-close" aria-label="Đóng menu" onClick={onClose}><X size={22} /></button></div>
       <nav aria-label="Điều hướng chính">{links.map(({ tab, label, icon }) => <button type="button" key={tab} className={`mobile-drawer-link${activeTab === tab ? ' active' : ''}`} aria-current={activeTab === tab ? 'page' : undefined} onClick={() => onNavigate(tab)}>{icon}<span>{label}</span><ChevronRight size={18} className="mobile-drawer-chevron" /></button>)}</nav>
-      <div className="mobile-drawer-footer"><div className="mobile-drawer-profile"><SignedProfileAvatar profile={profile} className="mobile-drawer-avatar" /><span><strong>{profile.full_name}</strong><small>{profile.role === 'admin' ? 'Admin' : 'Viewer'}</small></span></div><button type="button" className="mobile-drawer-signout" onClick={onSignOut}><LogOut size={20} />Đăng Xuất</button><span className="app-version">v2.0.0</span></div>
+      <div className="mobile-drawer-footer"><div className="mobile-drawer-profile"><SignedProfileAvatar profile={profile} className="mobile-drawer-avatar" /><span><strong>{profile.full_name}</strong><small>{profile.role === 'admin' ? 'Admin' : 'Viewer'}</small></span></div><button type="button" className="mobile-drawer-signout" onClick={onSignOut}><LogOut size={20} />Đăng Xuất</button><span className="app-version">v2.0.1</span></div>
     </aside>
   </div>
 }

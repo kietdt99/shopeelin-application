@@ -26,6 +26,7 @@
     "tests/e2e/order-cycle-summary.spec.ts": ["auth", "orders"],
     "tests/e2e/order-search-suggestions.spec.ts": ["auth", "orders", "responsive"],
     "tests/e2e/orders-performance.spec.ts": ["orders"],
+    "tests/e2e/orders-schema-compat.spec.ts": ["auth", "orders"],
     "tests/e2e/payment-qr-download.spec.ts": ["auth", "payments", "qr", "responsive"],
     "tests/e2e/qr-fallback.spec.ts": ["payments", "qr"],
     "tests/e2e/v020-viewer-qr.spec.ts": ["auth", "payments", "qr", "responsive"],

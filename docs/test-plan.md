@@ -1,5 +1,13 @@
 # Manual test plan — release QA history
 
+## Production v2.0.0 schema compatibility incident — 2026-12-12
+
+- A read-only Production database query confirmed that order data is still present: 64 rows total, including 4 rows in cycle `12.2026`; authenticated still has SELECT on `orders` and `billing_cycles`. No application or financial rows were changed.
+- The deployed client requested `orders.item_snapshot`, but that column is absent from Production. `loadData` ignored that individual PostgREST error, so the Orders UI rendered an empty list. The required additive migration is `20261203173221_add_order_item_snapshot.sql`; it is not recorded as applied in Production. The New Report preview RPC and its send-log table are also absent because their migrations are pending; do not treat that issue as fixed by the Orders compatibility hotfix.
+- Regression `orders-schema-compat.spec.ts` reproduces the exact missing-column response. It failed before the fallback and passed after the client retried with legacy columns. Updated the sidebar version expectation for patch version `2.0.1`.
+- The first full-suite attempt was stopped after it found that stale `v2.0.0` version assertions. After updating those expectations, the final immutable hotfix snapshot `3e00a3af24c6f17ded5839a2d95948b0438ae8fd` passed **756 tests, 30 conditional skips, 0 failures / 786 configured** in 15.2 minutes. Artifact directory: `test-results/orders-schema-hotfix-full-final-20261212`. `pnpm build` and `pnpm test:bundle` also pass; existing Vite advisory reports the main JS chunk above 500 KB, while gzip budgets pass.
+- The focused regression passed on Chrome desktop and was included in the full Chrome/Edge desktop, 390 px, and 320 px matrix. The earlier failed attempt is not the final result. All Supabase operations in E2E were mocked; this proves client fallback behavior, not hosted migrations or RLS.
+
 ## PR impact selection
 
 - `tests/e2e-impact-map.json` is the owner-maintained catalog. Each Playwright spec is assigned one or more categories; all logical test cases in that spec inherit those categories. When adding or changing a spec, update its entry. When a PR changes source files, update the matching `changes` path rule/categories in the same PR.
