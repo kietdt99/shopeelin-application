@@ -12,10 +12,10 @@ export type OrderCyclePaymentSummary = {
 
 /**
  * Returns the total unpaid-order balance without applying global ledger entries.
- * Overview's Viewer debt metric is based on remaining order balances across all
- * cycles; paid, cancelled, and soft-deleted orders are excluded.
+ * Overview uses remaining order balances across all cycles for both Admin and
+ * Viewer; paid, cancelled, and soft-deleted orders are excluded.
  */
-export function sumViewerUnpaidOrderBalances(
+export function sumUnpaidOrderBalances(
   orders: Order[],
   allocations: OrderPaymentAllocation[],
 ): number {

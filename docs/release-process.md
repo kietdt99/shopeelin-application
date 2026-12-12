@@ -32,7 +32,9 @@ Before testing, map each changed area to one row above. Save the commit SHA, Pre
 
 ## Branch and release flow
 
-For the current v0.2.1 candidate, use the customer-approved Local-first gate: keep the candidate in its isolated local worktree, let the customer manually review Local against Docker Supabase, and do not push the candidate to GitHub while that review is pending. Any code/UI edits after acceptance reopen Local review for the updated candidate. After explicit Local acceptance, publish the branch to obtain its Vercel Preview against Supabase Staging and continue the hosted checks below. This sequencing keeps an unreviewed candidate out of Staging without changing the established branch promotion policy.
+For the current v2.0.0 candidate, use the customer-approved Local-first gate: keep the candidate in its isolated local worktree, let the customer manually review Local against Docker Supabase, and do not push the candidate to GitHub while that review is pending. Any code/UI edits after acceptance reopen Local review for the updated candidate. After explicit Local acceptance, publish the branch to obtain its Vercel Preview against Supabase Staging and continue the hosted checks below. This sequencing keeps an unreviewed candidate out of Staging without changing the established branch promotion policy.
+
+The Sen Vườn redesign is versioned as **v2.0.0** under the customer-approved `v[Major].[Minor].[Patch]` policy. Keep the old `release/v0.2.1` pointer unchanged; do not reuse or force-update it. Create `release/v2.0.0` from the accepted, tested `main` tree only after the versioned candidate passes the applicable checks. For a qualifying Production P0/P1 issue, use `docs/production-hotfix-process.md` from the exact deployed commit and choose a patch version that does not collide with the pending major release.
 
 1. Develop on one personal `feature/...` branch. Test-only changes use `test/...`.
 2. Open a pull request into `main`. The required `build-and-e2e` check runs the full E2E suite for this PR. Merge only after it passes.

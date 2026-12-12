@@ -630,7 +630,7 @@ select { border: 1px solid #d6d3d1; border-radius: 11px; padding: 12px; backgrou
   .new-report-cycle-management li .secondary-button { width: 100%; }
 }
 
-/* v0.2.1 Sen Vườn redesign: shared foundation for every role and screen. */
+/* v2.0.0 Sen Vườn redesign: shared foundation for every role and screen. */
 :root {
   --lotus-forest: #07583f;
   --lotus-green: #147a56;
@@ -1171,7 +1171,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
   .installment-qr-admin-heading span { text-align: left; }
 }
 
-/* v0.2.1 Viewer presentation: keep Admin screens on their existing styling. */
+/* v2.0.0 Viewer presentation: keep Admin screens on their existing styling. */
 .app-shell-viewer .viewer-sidebar {
   border-color: #eadfd9;
   background: linear-gradient(165deg, #fff 0%, #fffaf7 100%);

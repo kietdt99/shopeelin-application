@@ -311,8 +311,12 @@ On successful sign-out from a role-specific Orders or Installments route, reset 
 
 Show product name first, then concise `Loại: …` and `SL: …` metadata for structured item snapshots and for legacy descriptions only when the product name, `Phân loại hàng`, variant, and trailing quantity can be parsed unambiguously. Keep ambiguous legacy text intact; do not guess product boundaries or discard original details.
 
-## 2026-12-11 — Viewer Overview debt amount across all cycles
+## 2026-12-12 — Overview Shopee debt across all cycles and roles
 
-The mobile Viewer Overview debt amount represents the sum of remaining balances on every order whose status is **Chưa Thanh Toán**, across all billing cycles. For each order, remaining balance is amount less recorded allocations, clamped at zero. Exclude paid, cancelled, and soft-deleted orders. Do not offset this display metric by the global opening-credit or another signed ledger entry. The “Kỳ Hiện Tại” label/date below the amount is informational only and does not filter the total.
+The Overview Shopee debt amount represents the sum of remaining balances on every order whose status is **Chưa Thanh Toán**, across all billing cycles, for both Admin and Viewer and on mobile and desktop. For each order, remaining balance is amount less recorded allocations, clamped at zero. Exclude paid, cancelled, and soft-deleted orders. Do not offset this display metric by the global opening-credit or another signed ledger entry. The “Kỳ Hiện Tại” label/date is informational only and does not filter the total. This supersedes the 2026-12-11 Viewer-only scope.
 
 On mobile, combine debt and current-cycle information into one card. Place the full-width **Thanh Toán** action below the amount and show the latest cycle label/date in a read-only subsection. Preserve stored payments, allocations, and ledger entries.
+
+## 2026-12-12 — Sen Vườn major-release version and patch policy
+
+The customer corrected the prior release number: the Sen Vườn redesign replaces the previous application experience and is a major release. Its target version is **v2.0.0**, not v0.2.1. Use `v[Major].[Minor].[Patch]`: increment Major for a replacement/big product generation and reset Minor/Patch to zero; increment Minor for a feature update and reset Patch to zero; increment Patch for small fixes and hotfixes. A hotfix always starts from the exact deployed Production commit and creates a new hotfix/release candidate; it never rewrites an existing release branch. If a Production hotfix is needed while a major candidate is in progress, Tech Lead must select a non-colliding version path and preserve both release identities.

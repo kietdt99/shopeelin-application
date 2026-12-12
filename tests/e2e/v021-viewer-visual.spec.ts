@@ -43,7 +43,7 @@ test('Viewer installment progress exposes accurate values and payment eligibilit
   await expect(paidPlan.getByText('Đã góp đủ')).toBeVisible()
 })
 
-test('Viewer overview has no clipping or overlap across the v0.2.1 viewport matrix', async ({ page, expectNoHorizontalOverflow }, testInfo) => {
+test('Viewer overview has no clipping or overlap across the v2.0.0 viewport matrix', async ({ page, expectNoHorizontalOverflow }, testInfo) => {
   await page.goto('/')
   await mockSupabase(page, 'viewer', {
     installmentSummary: plans,
